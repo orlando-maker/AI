@@ -51,6 +51,18 @@
   #status{margin-top:12px;font-size:12px;color:var(--muted)}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
   .dot.on{background:#2ecc71}.dot.demo{background:#f1c40f}
+  /* Splash / loading screen */
+  #splash{position:absolute;inset:0;z-index:50;background:linear-gradient(#f4a98a 0%,#f7b98f 14%,#d9a3b8 30%,#7f86d6 52%,#2f4fd0 100%);overflow:hidden;cursor:pointer;transition:opacity .8s}
+  #splash.hide{opacity:0;pointer-events:none}
+  #splash .bg{position:absolute;inset:0;background-size:cover;background-position:center;display:none}
+  #splash svg{position:absolute;inset:0;width:100%;height:100%}
+  #splash .plane{animation:float 6s ease-in-out infinite;transform-origin:60% 50%}
+  @keyframes float{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-6px,8px) rotate(-.6deg)}}
+  #splash .load{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);width:34%;text-align:center;font-size:clamp(11px,1.4vw,16px);text-shadow:0 1px 4px #0008}
+  #splash .bar{height:5px;background:#ffffff40;border-radius:3px;margin-top:8px;overflow:hidden}
+  #splash .bar i{display:block;height:100%;width:0;background:#fff;animation:fill 3.6s ease-out forwards}
+  @keyframes fill{to{width:100%}}
+  #splash .ring{position:absolute;width:34px;height:34px;border:4px solid #f0e6a0;border-radius:50%;left:48%;top:86%;opacity:.9;display:none}
   nav.dots{position:absolute;bottom:1.5%;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:6}
   nav.dots i{width:9px;height:9px;border-radius:50%;background:#ffffff55;cursor:pointer}
   nav.dots i.on{background:#fff}
@@ -120,7 +132,46 @@
   </section>
 
   <nav class="dots"><i class="on"></i><i></i><i></i></nav>
-</div>
+
+  <!-- Loading screen: drop a splash.jpg next to index.html to use your own picture instead -->
+  <div id="splash">
+    <div class="bg" id="splashBg"></div>
+    <svg id="splashArt" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6e8"/><stop offset="1" stop-color="#6f86f0"/></linearGradient>
+        <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6ec"/></linearGradient>
+        <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b55d4"/><stop offset="1" stop-color="#2037a8"/></linearGradient>
+      </defs>
+      <!-- distant coast + water -->
+      <path d="M0 470 Q250 440 420 455 T800 470 L800 520 L0 540Z" fill="url(#sea)" opacity=".9"/>
+      <path d="M0 520 L260 470 L520 520 L760 490 L1100 430 L1400 470 L1600 440 L1600 900 L0 900Z" fill="url(#mtn)"/>
+      <path d="M0 640 L220 560 L470 650 L760 590 L1000 700 L1300 610 L1600 690 L1600 900 L0 900Z" fill="#2a42c0" opacity=".85"/>
+      <path d="M0 760 L300 700 L640 790 L980 720 L1300 800 L1600 740 L1600 900 L0 900Z" fill="#1f33a0" opacity=".9"/>
+      <!-- airliner (generic) -->
+      <g class="plane">
+        <!-- fuselage -->
+        <path d="M640 380 C700 330 900 320 1300 350 L1600 380 L1600 560 L1250 575 C900 585 720 560 660 500 C625 465 620 410 640 380Z" fill="url(#hull)"/>
+        <!-- windows -->
+        <g fill="#3a4a7a" opacity=".75">
+          <circle cx="760" cy="430" r="5"/><circle cx="785" cy="429" r="5"/><circle cx="810" cy="428" r="5"/><circle cx="835" cy="428" r="5"/><circle cx="860" cy="428" r="5"/><circle cx="885" cy="428" r="5"/><circle cx="910" cy="429" r="5"/><circle cx="935" cy="429" r="5"/><circle cx="960" cy="430" r="5"/><circle cx="985" cy="431" r="5"/><circle cx="1010" cy="432" r="5"/><circle cx="1035" cy="433" r="5"/><circle cx="1060" cy="434" r="5"/><circle cx="1085" cy="435" r="5"/><circle cx="1110" cy="436" r="5"/><circle cx="1135" cy="437" r="5"/><circle cx="1160" cy="438" r="5"/><circle cx="1185" cy="439" r="5"/><circle cx="1210" cy="440" r="5"/>
+        </g>
+        <!-- wing -->
+        <path d="M920 540 L330 700 L300 690 L360 640 L1050 520Z" fill="#e9edf8"/>
+        <path d="M1200 548 L900 600 L560 700 L1100 585Z" fill="#fff" opacity=".6"/>
+        <!-- winglet -->
+        <path d="M310 700 L270 610 L300 600 L340 680Z" fill="#c8102e"/>
+        <path d="M300 690 L270 610 L282 604 L316 684Z" fill="#1a2a6c"/>
+        <!-- engine -->
+        <ellipse cx="780" cy="640" rx="95" ry="52" fill="#1c2f9e"/>
+        <ellipse cx="700" cy="640" rx="22" ry="48" fill="#0d1a63"/>
+        <path d="M850 630 L960 650 L850 670Z" fill="#2b2f45"/>
+        <!-- cockpit -->
+        <path d="M672 410 Q700 372 760 365 L744 400Z" fill="#1d2a52" opacity=".85"/>
+      </g>
+    </svg>
+    <div class="ring" id="ring"></div>
+    <div class="load" id="splashLoad"><div id="splashTxt">Loading X-Plane IFE…</div><div class="bar"><i></i></div></div>
+  </div>
 
 <script>
 /* ---------- Airports (extend freely) ---------- */
@@ -238,7 +289,7 @@ function drawMap(mi){
   // labels
   cx.font=`700 ${15*k}px Roboto,Arial`;cx.textBaseline="middle";
   const lab=(txt,[x,y],big)=>{cx.fillStyle="#fff";cx.beginPath();cx.arc(x,y,3.5*k,0,7);cx.fill();cx.lineWidth=3*k;cx.strokeStyle="#0009";cx.font=`700 ${(big?20:14)*k}px Roboto,Arial`;cx.strokeText(txt,x+8*k,y);cx.fillText(txt,x+8*k,y);};
-  LABELS.forEach(([n,la,lo])=>{const p=P(la,lo);if(p[0]>0&&p[0]<W&&p[1]>horizonY&&p[1]<H)lab(n,p,false)});
+  LABELS.forEach(([n,la,lo])=>{if(n===origin.n||n===dest.n)return;const p=P(la,lo);if(p[0]>0&&p[0]<W&&p[1]>horizonY&&p[1]<H)lab(n,p,false)});
   lab(dest.n,pd,true);lab(origin.n,po,true);
   // plane (top-down silhouette rotated to heading)
   cx.save();cx.translate(pp[0],pp[1]);cx.rotate(rad(S.hdg));cx.scale(k*1.1,k*1.1);
@@ -342,6 +393,21 @@ function demo(){
   },1000);
   update();
 }
+
+/* ---------- Splash ---------- */
+(function(){
+  const sp=$("splash");
+  // Optional custom picture: put splash.jpg (or .png) next to index.html
+  for(const f of ["splash.jpg","splash.png"]){
+    const im=new Image();
+    im.onload=()=>{$("splashBg").style.backgroundImage=`url(${f})`;$("splashBg").style.display="block";$("splashArt").style.display="none";};
+    im.src=f;
+  }
+  let gone=false;
+  const hide=()=>{if(gone)return;gone=true;sp.classList.add("hide");setTimeout(()=>sp.remove(),900);};
+  sp.onclick=hide;
+  setTimeout(hide,4000);
+})();
 
 $("connect").onclick=connect;$("demo").onclick=demo;
 window.addEventListener("resize",update);
