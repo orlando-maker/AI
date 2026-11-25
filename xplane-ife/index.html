@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-Plane IFE</title>
+<style>
+  :root{
+    --bar:#1b3a9c; --bar-dark:#142a73; --panel:#0a4bd6; --row:#0b3fb8; --row-val:#0a36a0;
+    --accent:#e4002b; --text:#fff; --muted:#b9c8f5; --good:#27d7ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;color:var(--text);font-family:Roboto,"Segoe UI",Arial,sans-serif;overflow:hidden}
+  #app{position:relative;width:100vw;height:100vh;max-width:177.78vh;max-height:56.25vw;margin:auto;top:50%;transform:translateY(-50%);background:#06122e;overflow:hidden}
+  header{position:absolute;inset:0 0 auto 0;height:9%;min-height:44px;background:var(--bar);display:flex;align-items:center;justify-content:space-between;padding:0 2%;z-index:5}
+  header button{background:none;border:0;color:#fff;font:600 13px inherit;cursor:pointer;display:flex;align-items:center;gap:6px}
+  header .title{position:absolute;left:50%;transform:translateX(-50%);text-align:center;line-height:1.15;font-size:clamp(11px,1.5vw,16px)}
+  header .title small{display:block;font-weight:600}
+  .icons{display:flex;gap:18px;font-size:22px}
+  .view{position:absolute;inset:9% 0 0 0;display:none}
+  .view.active{display:block}
+
+  /* Map view */
+  #map{width:100%;height:100%;display:block}
+  .tripcard{position:absolute;top:1%;left:50%;transform:translateX(-50%);width:38%;background:#0b57e0;text-align:center;font-size:clamp(10px,1.3vw,15px);box-shadow:0 2px 8px #0008}
+  .tripcard .t{background:#0d44b6;padding:3px 0;font-weight:600}
+  .tripcard .r{display:flex;justify-content:space-around;padding:8px 0;font-weight:700}
+  .progress{position:absolute;left:28%;right:28%;bottom:4%;height:14px;border:2px solid #1d4ed8;background:#08205f}
+  .progress i{display:block;height:100%;background:var(--good);width:0}
+  .progress b{position:absolute;top:-4px;width:12px;height:20px;background:#fff;left:0;transform:translateX(-50%)}
+  .compass{position:absolute;top:2%;left:2%;width:44px;height:44px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;font:700 20px serif;background:#0006}
+  .help{position:absolute;bottom:3%;left:2%;width:44px;height:44px;border-radius:50%;border:3px solid #8f9bff;background:#2a2f8f;display:grid;place-items:center;font:700 26px sans-serif;cursor:pointer}
+
+  /* Info views */
+  .info{background:radial-gradient(ellipse at 50% 30%,#0f5cf0,#083aa8 70%)}
+  .info h1{text-align:center;font-weight:500;font-size:clamp(22px,4vw,48px);padding-top:3%}
+  .rows{width:min(70%,640px);margin:3% auto 0;display:flex;flex-direction:column;gap:6px}
+  .row{display:grid;grid-template-columns:1fr 1fr;background:var(--row);height:clamp(36px,7.4vh,60px);align-items:center;font-size:clamp(14px,2.3vw,26px);font-weight:500}
+  .row span:first-child{padding-left:5%}
+  .row span:last-child{background:var(--row-val);height:100%;display:flex;align-items:center;padding-left:3%}
+
+  /* Side tab + drawer */
+  #tab{position:absolute;left:0;top:45%;width:18px;height:38px;background:var(--accent);z-index:8;cursor:pointer;display:grid;place-items:center;font-size:12px;border-radius:0 3px 3px 0}
+  #drawer{position:absolute;left:0;top:9%;bottom:0;width:min(340px,80%);background:#0c1d57f2;z-index:7;padding:18px;transform:translateX(-100%);transition:transform .25s;overflow:auto;font-size:14px}
+  #drawer.open{transform:none}
+  #drawer h2{font-size:16px;margin-bottom:10px}
+  #drawer label{display:block;margin:10px 0 3px;color:var(--muted);font-size:12px}
+  #drawer input,#drawer select{width:100%;padding:7px;border-radius:4px;border:1px solid #3a56b8;background:#06133d;color:#fff}
+  #drawer .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #drawer button.go{margin-top:14px;width:100%;padding:9px;background:var(--accent);border:0;color:#fff;font-weight:700;border-radius:4px;cursor:pointer}
+  #status{margin-top:12px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
+  .dot.on{background:#2ecc71}.dot.demo{background:#f1c40f}
+  nav.dots{position:absolute;bottom:1.5%;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:6}
+  nav.dots i{width:9px;height:9px;border-radius:50%;background:#ffffff55;cursor:pointer}
+  nav.dots i.on{background:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="back">← Back</button>
+    <div class="title"><span id="hTitle">Distance to Destination</span><small id="hVal">--</small></div>
+    <div class="icons"><span id="btnNext" style="cursor:pointer" title="Next page">⟳</span><span id="btnUnits" style="cursor:pointer" title="Toggle units">🌐</span></div>
+  </header>
+
+  <div id="tab">›</div>
+  <aside id="drawer">
+    <h2>Settings</h2>
+    <label>X-Plane address (Web API)</label>
+    <input id="host" value="localhost:8086">
+    <div class="two">
+      <div><label>Origin ICAO</label><input id="orig" value="KLAX"></div>
+      <div><label>Destination ICAO</label><input id="dest" value="KSFO"></div>
+    </div>
+    <label>Units</label>
+    <select id="units"><option value="imperial">Imperial (mph, ft, °F, mi)</option><option value="metric">Metric (km/h, m, °C, km)</option><option value="aviation">Aviation (kt, ft, °C, nm)</option></select>
+    <label>Auto-cycle pages</label>
+    <select id="cycle"><option value="0">Off</option><option value="8">Every 8 s</option><option value="15">Every 15 s</option></select>
+    <button class="go" id="connect">Connect to X-Plane</button>
+    <button class="go" id="demo" style="background:#2a56d8">Run demo mode</button>
+    <div id="status"><span class="dot" id="dot"></span><span id="stxt">Not connected</span></div>
+    <p style="margin-top:14px;font-size:12px;color:var(--muted)">In X-Plane 12 (12.1.4+) the Web API is on by default at port 8086. Unknown airport? Type lat,lon like <code>37.62,-122.38</code>.</p>
+  </aside>
+
+  <!-- Page 0: map -->
+  <section class="view active" id="v0">
+    <canvas id="map"></canvas>
+    <div class="compass" id="compass">N</div>
+    <div class="tripcard">
+      <div class="t" id="tripTitle">Los Angeles to San Francisco</div>
+      <div class="r"><span>Distance <span id="tcDist">--</span></span><span>Time <span id="tcTime">--</span></span></div>
+    </div>
+    <div class="progress"><i id="pbar"></i><b id="pknob"></b></div>
+    <div class="help">?</div>
+  </section>
+
+  <!-- Page 1: flight info -->
+  <section class="view info" id="v1">
+    <h1>Flight Information</h1>
+    <div class="rows">
+      <div class="row"><span>Ground Speed</span><span id="gs">--</span></div>
+      <div class="row"><span>Heading</span><span id="hdg">--</span></div>
+      <div class="row"><span>Altitude</span><span id="alt">--</span></div>
+      <div class="row"><span id="wLbl">Head Wind</span><span id="wind">--</span></div>
+      <div class="row"><span>Mach</span><span id="mach">--</span></div>
+    </div>
+  </section>
+
+  <!-- Page 2: times -->
+  <section class="view info" id="v2">
+    <h1>Flight Information</h1>
+    <div class="rows">
+      <div class="row"><span>Local Time at Origin</span><span id="tOrig">--</span></div>
+      <div class="row"><span>Local Time at Destination</span><span id="tDest">--</span></div>
+      <div class="row"><span>Outside Air Temperature</span><span id="oat">--</span></div>
+      <div class="row"><span>Distance to Destination</span><span id="dist">--</span></div>
+      <div class="row"><span>Time to Destination</span><span id="eta">--</span></div>
+    </div>
+  </section>
+
+  <nav class="dots"><i class="on"></i><i></i><i></i></nav>
+</div>
+
+<script>
+/* ---------- Airports (extend freely) ---------- */
+const AIRPORTS = {
+  KLAX:{n:"Los Angeles",lat:33.9425,lon:-118.4081}, KSFO:{n:"San Francisco",lat:37.6213,lon:-122.3790},
+  KSAN:{n:"San Diego",lat:32.7336,lon:-117.1897}, KLAS:{n:"Las Vegas",lat:36.0840,lon:-115.1537},
+  KSEA:{n:"Seattle",lat:47.4502,lon:-122.3088}, KPDX:{n:"Portland",lat:45.5898,lon:-122.5951},
+  KPHX:{n:"Phoenix",lat:33.4342,lon:-112.0116}, KDEN:{n:"Denver",lat:39.8561,lon:-104.6737},
+  KSLC:{n:"Salt Lake City",lat:40.7899,lon:-111.9791}, KDFW:{n:"Dallas",lat:32.8998,lon:-97.0403},
+  KATL:{n:"Atlanta",lat:33.6407,lon:-84.4277}, KORD:{n:"Chicago",lat:41.9742,lon:-87.9073},
+  KJFK:{n:"New York",lat:40.6413,lon:-73.7781}, KBOS:{n:"Boston",lat:42.3656,lon:-71.0096},
+  KMIA:{n:"Miami",lat:25.7959,lon:-80.2870}, KMSP:{n:"Minneapolis",lat:44.8848,lon:-93.2223},
+  EGLL:{n:"London",lat:51.4700,lon:-0.4543}, LFPG:{n:"Paris",lat:49.0097,lon:2.5479},
+  EDDF:{n:"Frankfurt",lat:50.0379,lon:8.5622}, RJTT:{n:"Tokyo",lat:35.5494,lon:139.7798},
+  YSSY:{n:"Sydney",lat:-33.9399,lon:151.1753}, OMDB:{n:"Dubai",lat:25.2532,lon:55.3657}
+};
+// Cities shown as map labels in addition to origin/destination
+const LABELS = [["Santa Maria",34.9,-120.46],["Fresno",36.74,-119.79],["Bakersfield",35.37,-119.02],["Sacramento",38.58,-121.49],["Reno",39.53,-119.81],["Los Angeles",34.05,-118.24],["San Francisco",37.77,-122.42],["San Diego",32.72,-117.16],["Las Vegas",36.17,-115.14],["Seattle",47.6,-122.33],["Portland",45.52,-122.68],["Phoenix",33.45,-112.07],["Denver",39.74,-104.99],["Salt Lake City",40.76,-111.89],["Dallas",32.78,-96.8],["Chicago",41.88,-87.63],["New York",40.71,-74.0],["Atlanta",33.75,-84.39],["Miami",25.76,-80.19],["Boston",42.36,-71.06]];
+
+/* ---------- State ---------- */
+const S = {gs:0,hdg:0,alt:0,mach:0,tas:0,oat:15,lat:0,lon:0,zulu:null,ok:false,mode:"idle"};
+let origin=AIRPORTS.KLAX, dest=AIRPORTS.KSFO, totalDist=0, page=0, units="imperial", cycleTimer=null;
+const $ = id => document.getElementById(id);
+
+/* ---------- Helpers ---------- */
+const R_MI = 3958.8;
+const rad = d=>d*Math.PI/180;
+function haversine(a,b,c,d){const dl=rad(c-a),dn=rad(d-b);const x=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R_MI*Math.asin(Math.sqrt(x));}
+function resolve(txt){
+  txt=txt.trim().toUpperCase();
+  if(AIRPORTS[txt]) return {...AIRPORTS[txt],code:txt};
+  const m=txt.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
+  if(m) return {n:txt,lat:+m[1],lon:+m[3],code:txt};
+  return null;
+}
+const U = {
+  speed:v=>units==="imperial"?[v*2.23694,"mph"]:units==="metric"?[v*3.6,"km/h"]:[v*1.94384,"kt"],
+  alt:m=>units==="metric"?[m,"m"]:[m*3.28084,"feet"],
+  temp:c=>units==="imperial"?[c*9/5+32,"°F"]:[c,"°C"],
+  dist:mi=>units==="metric"?[mi*1.60934,"km"]:units==="aviation"?[mi*0.868976,"nm"]:[mi,"mi"]
+};
+const fmt=(p,dec=0)=>`${p[0].toFixed(dec)} ${p[1]}`;
+const hm=mins=>{if(!isFinite(mins))return"--";mins=Math.max(0,Math.round(mins));return `${Math.floor(mins/60)}:${String(mins%60).padStart(2,"0")}`;};
+function clock(zuluMs,lon){const d=new Date(zuluMs+Math.round(lon/15)*3600e3);let h=d.getUTCHours(),m=d.getUTCMinutes();const ap=h>=12?"pm":"am";h=h%12||12;return `${h}:${String(m).padStart(2,"0")} ${ap}`;}
+
+/* ---------- Rendering ---------- */
+function update(){
+  const mi = haversine(S.lat,S.lon,dest.lat,dest.lon);
+  const gsMph = S.gs*2.23694;
+  const etaMin = gsMph>30 ? mi/gsMph*60 : NaN;
+  const hw = (S.tas-S.gs)*2.23694; // positive = headwind (approx. from TAS - GS)
+  const windTxt = U.speed(Math.abs(hw)/2.23694);
+
+  $("gs").textContent=fmt(U.speed(S.gs));
+  $("hdg").textContent=S.hdg.toFixed(1)+" deg";
+  $("alt").textContent=Math.round(U.alt(S.alt)[0])+" "+U.alt(S.alt)[1];
+  $("wLbl").textContent = hw>=0?"Head Wind":"Tail Wind";
+  $("wind").textContent=Math.round(windTxt[0])+" "+windTxt[1];
+  $("mach").textContent=S.mach.toFixed(3);
+  const z = S.zulu ?? Date.now();
+  $("tOrig").textContent=clock(z,origin.lon);
+  $("tDest").textContent=clock(z,dest.lon);
+  $("oat").textContent=fmt(U.temp(S.oat),1);
+  $("dist").textContent=Math.round(U.dist(mi)[0])+" "+U.dist(mi)[1];
+  $("eta").textContent=hm(etaMin);
+  $("tcDist").textContent=Math.round(U.dist(mi)[0])+" "+U.dist(mi)[1];
+  $("tcTime").textContent=hm(etaMin);
+
+  const pct = totalDist>0?Math.min(1,Math.max(0,1-mi/totalDist)):0;
+  $("pbar").style.width=(pct*100)+"%"; $("pknob").style.left=(pct*100)+"%";
+
+  // Header changes with page, like the real IFE
+  if(page===0){$("hTitle").textContent="Distance to Destination";$("hVal").textContent=Math.round(U.dist(mi)[0])+" "+U.dist(mi)[1];}
+  else if(page===1){$("hTitle").textContent=hw>=0?"Head Wind":"Tail Wind";$("hVal").textContent=Math.round(windTxt[0])+" "+windTxt[1];}
+  else {$("hTitle").textContent="True Airspeed";$("hVal").textContent=fmt(U.speed(S.tas));}
+  $("compass").style.transform=`rotate(${-S.hdg}deg)`;
+  drawMap(mi);
+}
+
+/* ---------- Map (starfield + curved horizon + route) ---------- */
+const cv=$("map"),cx=cv.getContext("2d");
+const stars=Array.from({length:160},()=>({x:Math.random(),y:Math.random()*.45,r:Math.random()*1.4+.3,a:Math.random()}));
+function drawMap(mi){
+  const W=cv.width=cv.clientWidth*devicePixelRatio, H=cv.height=cv.clientHeight*devicePixelRatio;
+  const k=devicePixelRatio;
+  // sky
+  let g=cx.createLinearGradient(0,0,0,H*.4);g.addColorStop(0,"#05010f");g.addColorStop(1,"#1c2b6a");
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  stars.forEach(s=>{cx.globalAlpha=.4+.6*s.a;cx.fillStyle="#fff";cx.beginPath();cx.arc(s.x*W,s.y*H,s.r*k,0,7);cx.fill();});cx.globalAlpha=1;
+  // earth disc (big circle so top edge curves)
+  const horizonY=H*.22, rr=W*1.3;
+  cx.save();cx.beginPath();cx.arc(W/2,horizonY+rr,rr,0,7);cx.clip();
+  g=cx.createLinearGradient(0,horizonY,0,H);g.addColorStop(0,"#16337a");g.addColorStop(1,"#0a1c4a");
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+
+  // map projection: centered on midpoint plane<->dest, scaled so both fit
+  const mLat=(S.lat+dest.lat)/2,mLon=(S.lon+dest.lon)/2;
+  const spanLon=Math.max(2.5,Math.abs(S.lon-dest.lon)*2.2), spanLat=Math.max(2,Math.abs(S.lat-dest.lat)*2.2);
+  const pxPerDeg=Math.min(W/(spanLon*Math.cos(rad(mLat))), (H*.7)/spanLat);
+  const P=(la,lo)=>[W/2+(lo-mLon)*Math.cos(rad(mLat))*pxPerDeg, H*.58-(la-mLat)*pxPerDeg];
+  // graticule as "land" hint
+  cx.strokeStyle="#ffffff14";cx.lineWidth=k;
+  for(let la=Math.floor(mLat-10);la<=mLat+10;la+=1){const[a,b]=P(la,mLon-20),[c,d]=P(la,mLon+20);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke();}
+  for(let lo=Math.floor(mLon-20);lo<=mLon+20;lo+=1){const[a,b]=P(mLat-10,lo),[c,d]=P(mLat+10,lo);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke();}
+  cx.restore();
+  // atmosphere glow
+  cx.save();cx.strokeStyle="#6aa8ff";cx.globalAlpha=.55;cx.lineWidth=5*k;cx.shadowColor="#6aa8ff";cx.shadowBlur=18*k;
+  cx.beginPath();cx.arc(W/2,horizonY+rr,rr,Math.PI*1.2,Math.PI*1.8);cx.stroke();cx.restore();
+
+  // route (dotted) origin -> plane -> dest
+  const po=P(origin.lat,origin.lon),pp=P(S.lat,S.lon),pd=P(dest.lat,dest.lon);
+  cx.setLineDash([8*k,8*k]);cx.lineWidth=3*k;cx.strokeStyle="#5be37d";
+  cx.beginPath();cx.moveTo(pp[0],pp[1]);cx.lineTo(pd[0],pd[1]);cx.stroke();
+  cx.setLineDash([]);cx.strokeStyle="#ffffff55";cx.beginPath();cx.moveTo(po[0],po[1]);cx.lineTo(pp[0],pp[1]);cx.stroke();
+  // labels
+  cx.font=`700 ${15*k}px Roboto,Arial`;cx.textBaseline="middle";
+  const lab=(txt,[x,y],big)=>{cx.fillStyle="#fff";cx.beginPath();cx.arc(x,y,3.5*k,0,7);cx.fill();cx.lineWidth=3*k;cx.strokeStyle="#0009";cx.font=`700 ${(big?20:14)*k}px Roboto,Arial`;cx.strokeText(txt,x+8*k,y);cx.fillText(txt,x+8*k,y);};
+  LABELS.forEach(([n,la,lo])=>{const p=P(la,lo);if(p[0]>0&&p[0]<W&&p[1]>horizonY&&p[1]<H)lab(n,p,false)});
+  lab(dest.n,pd,true);lab(origin.n,po,true);
+  // plane (top-down silhouette rotated to heading)
+  cx.save();cx.translate(pp[0],pp[1]);cx.rotate(rad(S.hdg));cx.scale(k*1.1,k*1.1);
+  cx.shadowColor="#000a";cx.shadowBlur=10;cx.fillStyle="#fff";
+  cx.beginPath();cx.moveTo(0,-34);cx.quadraticCurveTo(5,-28,5,-10);cx.lineTo(38,10);cx.lineTo(38,16);cx.lineTo(5,6);cx.lineTo(4,24);cx.lineTo(14,32);cx.lineTo(14,36);cx.lineTo(0,32);cx.lineTo(-14,36);cx.lineTo(-14,32);cx.lineTo(-4,24);cx.lineTo(-5,6);cx.lineTo(-38,16);cx.lineTo(-38,10);cx.lineTo(-5,-10);cx.quadraticCurveTo(-5,-28,0,-34);cx.fill();
+  cx.fillStyle="#e4002b";cx.fillRect(-3,22,6,12);
+  cx.restore();
+}
+
+/* ---------- Pages ---------- */
+function show(n){
+  page=(n+3)%3;
+  document.querySelectorAll(".view").forEach((v,i)=>v.classList.toggle("active",i===page));
+  document.querySelectorAll("nav.dots i").forEach((d,i)=>d.classList.toggle("on",i===page));
+  update();
+}
+$("btnNext").onclick=()=>show(page+1);
+$("back").onclick=()=>show(0);
+document.querySelectorAll("nav.dots i").forEach((d,i)=>d.onclick=()=>show(i));
+$("btnUnits").onclick=()=>{const o=["imperial","metric","aviation"];units=o[(o.indexOf(units)+1)%3];$("units").value=units;update();};
+$("units").onchange=e=>{units=e.target.value;update();};
+$("cycle").onchange=e=>{clearInterval(cycleTimer);const s=+e.target.value;if(s)cycleTimer=setInterval(()=>show(page+1),s*1000);};
+$("tab").onclick=()=>{$("drawer").classList.toggle("open");$("tab").textContent=$("drawer").classList.contains("open")?"‹":"›";};
+window.addEventListener("keydown",e=>{if(e.key==="ArrowRight")show(page+1);if(e.key==="ArrowLeft")show(page-1);});
+
+/* ---------- Route setup ---------- */
+function setRoute(){
+  const o=resolve($("orig").value),d=resolve($("dest").value);
+  if(!o||!d){setStatus("Unknown airport – use ICAO from the list or lat,lon",null);return false;}
+  origin=o;dest=d;totalDist=haversine(o.lat,o.lon,d.lat,d.lon);
+  $("tripTitle").textContent=`${o.n} to ${d.n}`;return true;
+}
+function setStatus(t,mode){$("stxt").textContent=t;$("dot").className="dot"+(mode==="on"?" on":mode==="demo"?" demo":"");}
+
+/* ---------- X-Plane 12 Web API ---------- */
+const DR = {
+  gs:"sim/flightmodel/position/groundspeed",           // m/s
+  tas:"sim/flightmodel/position/true_airspeed",        // m/s
+  hdg:"sim/flightmodel/position/mag_psi",              // deg
+  alt:"sim/flightmodel/position/elevation",            // m MSL
+  mach:"sim/flightmodel/misc/machno",
+  oat:"sim/cockpit2/temperature/outside_air_temp_degc",
+  lat:"sim/flightmodel/position/latitude",
+  lon:"sim/flightmodel/position/longitude",
+  zh:"sim/cockpit2/clock_timer/zulu_time_hours",
+  zm:"sim/cockpit2/clock_timer/zulu_time_minutes"
+};
+let ws=null, idMap={}, zh=null, zm=null;
+function stopAll(){ if(ws){ws.onclose=null;ws.close();ws=null;} clearInterval(demoTimer); }
+async function connect(){
+  stopAll(); if(!setRoute())return;
+  const host=$("host").value.trim().replace(/^https?:\/\//,"");
+  setStatus("Connecting to "+host+" …",null);
+  try{
+    const ids={};
+    for(const [key,name] of Object.entries(DR)){
+      const r=await fetch(`http://${host}/api/v1/datarefs?filter[name]=${encodeURIComponent(name)}&fields=id,name`);
+      const j=await r.json(); const hit=(j.data||[]).find(x=>x.name===name);
+      if(hit) ids[hit.id]=key;
+    }
+    idMap=ids;
+    if(!Object.keys(ids).length) throw new Error("no datarefs found");
+    ws=new WebSocket(`ws://${host}/api/v1`);
+    ws.onopen=()=>{
+      ws.send(JSON.stringify({req_id:1,type:"dataref_subscribe_values",params:{datarefs:Object.keys(ids).map(id=>({id:+id})),freq:5}}));
+      setStatus("Connected to X-Plane 12","on");S.mode="live";
+    };
+    ws.onmessage=ev=>{
+      const m=JSON.parse(ev.data); if(m.type!=="dataref_update_values")return;
+      for(const [id,val] of Object.entries(m.data)){
+        const k=idMap[id]; if(!k)continue;
+        if(k==="zh")zh=val; else if(k==="zm")zm=val; else S[k]=val;
+      }
+      if(zh!=null&&zm!=null){const d=new Date();S.zulu=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),zh,zm);}
+      update();
+    };
+    ws.onclose=()=>{setStatus("Connection lost – retrying…",null);setTimeout(connect,3000);};
+    ws.onerror=()=>{};
+  }catch(e){
+    setStatus("Couldn't reach X-Plane ("+e.message+"). Is the sim running? Try demo mode.",null);
+  }
+}
+
+/* ---------- Demo mode (LAX → SFO style flight) ---------- */
+let demoTimer=null,demoT=0;
+function demo(){
+  stopAll(); if(!setRoute())return; S.mode="demo";S.zulu=null;
+  setStatus("Demo mode (simulated flight)","demo");
+  const brg=(a,b,c,d)=>{const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360;};
+  S.lat=origin.lat;S.lon=origin.lon;
+  demoTimer=setInterval(()=>{
+    demoT++;
+    S.gs=141+Math.sin(demoT/9)*1.5;S.tas=S.gs+1.4;S.mach=S.tas/340.3;
+    S.alt=1950+Math.sin(demoT/7)*40;S.oat=8;
+    S.hdg=brg(S.lat,S.lon,dest.lat,dest.lon);
+    const stepMi=S.gs*2.23694/3600*40;                 // 40× speed-up so you can watch it move
+    const left=haversine(S.lat,S.lon,dest.lat,dest.lon);
+    const f=Math.min(1,stepMi/Math.max(left,.01));
+    S.lat+=(dest.lat-S.lat)*f;S.lon+=(dest.lon-S.lon)*f;
+    update();
+  },1000);
+  update();
+}
+
+$("connect").onclick=connect;$("demo").onclick=demo;
+window.addEventListener("resize",update);
+setRoute();update();demo(); // start in demo so the screen is never empty
+</script>
+</body>
+</html>
