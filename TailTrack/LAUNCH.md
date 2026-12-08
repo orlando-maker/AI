@@ -147,9 +147,10 @@ How the trial works for a user:
 
 ## 6. Screenshots and listing
 
-- **Screenshots:** take them in the Simulator with ⌘S. You need the largest
-  iPhone and, because the app runs on iPad, the largest iPad. Show real
-  screens:
+- **Screenshots:** take them in the Simulator with ⌘S, using the iPhone 18
+  Pro (6.3") simulator for the "medium display" box. TailTrack is
+  iPhone-only (`TARGETED_DEVICE_FAMILY: "1"`), so no iPad pictures are
+  needed. Show real screens:
   - the live map
   - a flight's replay
   - the logbook
