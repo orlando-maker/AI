@@ -136,41 +136,82 @@
   <!-- Loading screen: drop a splash.jpg next to index.html to use your own picture instead -->
   <div id="splash">
     <div class="bg" id="splashBg"></div>
-    <svg id="splashArt" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+    <svg id="splashArt" viewBox="0 0 1600 864" preserveAspectRatio="xMidYMid slice">
       <defs>
-        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6e8"/><stop offset="1" stop-color="#6f86f0"/></linearGradient>
-        <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6ec"/></linearGradient>
-        <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b55d4"/><stop offset="1" stop-color="#2037a8"/></linearGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a27e"/><stop offset=".12" stop-color="#f9b98e"/><stop offset=".26" stop-color="#e9b1b0"/><stop offset=".4" stop-color="#9f9ee0"/></linearGradient>
+        <radialGradient id="sun" cx=".12" cy=".28" r=".55"><stop offset="0" stop-color="#ffe3b8" stop-opacity=".95"/><stop offset=".4" stop-color="#ffc79a" stop-opacity=".45"/><stop offset="1" stop-color="#ffc79a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="water" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbd3b2"/><stop offset=".6" stop-color="#b3b5ec"/><stop offset="1" stop-color="#8f9cf0"/></linearGradient>
+        <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d82e6"/><stop offset="1" stop-color="#3f58d8"/></linearGradient>
+        <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4560e0"/><stop offset="1" stop-color="#2038b6"/></linearGradient>
+        <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef1fb"/><stop offset="1" stop-color="#b9c3e6"/></linearGradient>
+        <linearGradient id="wingTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe5f7"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+        <linearGradient id="eng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a44c8"/><stop offset="1" stop-color="#0f1c6e"/></linearGradient>
+        <filter id="tex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .15  0 0 0 0 .45  0 0 0 .55 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+        <filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+        <clipPath id="mtnClip"><path id="mtnShape" d="M0 300 L180 270 L360 300 L520 285 L760 330 L1050 300 L1350 340 L1600 310 L1600 864 L0 864Z"/></clipPath>
       </defs>
-      <!-- distant coast + water -->
-      <path d="M0 470 Q250 440 420 455 T800 470 L800 520 L0 540Z" fill="url(#sea)" opacity=".9"/>
-      <path d="M0 520 L260 470 L520 520 L760 490 L1100 430 L1400 470 L1600 440 L1600 900 L0 900Z" fill="url(#mtn)"/>
-      <path d="M0 640 L220 560 L470 650 L760 590 L1000 700 L1300 610 L1600 690 L1600 900 L0 900Z" fill="#2a42c0" opacity=".85"/>
-      <path d="M0 760 L300 700 L640 790 L980 720 L1300 800 L1600 740 L1600 900 L0 900Z" fill="#1f33a0" opacity=".9"/>
-      <!-- airliner (generic) -->
+      <rect width="1600" height="864" fill="url(#sky)"/>
+      <rect width="1600" height="864" fill="url(#sun)"/>
+      <!-- sea + far coast (left) -->
+      <path d="M0 232 C180 226 330 238 520 252 L640 262 L640 300 L0 296Z" fill="url(#water)"/>
+      <path d="M0 262 C120 250 260 262 380 250 C470 244 560 258 640 266 L640 292 L0 296Z" fill="#8b87c6" opacity=".55"/>
+      <path d="M0 210 L90 240 L220 222 L340 244 L520 232 L700 262 L1000 238 L1250 268 L1600 240 L1600 330 L0 330Z" fill="#8b8fe0" opacity=".85"/>
+      <!-- mid mountains -->
+      <path d="M0 300 L180 262 L360 296 L520 280 L760 326 L1050 292 L1350 336 L1600 300 L1600 864 L0 864Z" fill="url(#far)"/>
+      <path d="M0 360 L240 330 L430 372 L700 350 L980 410 L1250 380 L1600 430 L1600 864 L0 864Z" fill="url(#near)"/>
+      <g clip-path="url(#mtnClip)"><rect y="260" width="1600" height="604" fill="#fff" filter="url(#tex)" opacity=".9"/></g>
+      <path d="M0 520 L220 470 L420 540 L700 500 L980 590 L1300 540 L1600 620 L1600 864 L0 864Z" fill="#1d33a8" opacity=".85"/>
+      <path d="M0 700 L260 650 L520 730 L860 690 L1200 770 L1600 720 L1600 864 L0 864Z" fill="#14258a" opacity=".9"/>
+      <!-- haze for depth -->
+      <rect y="250" width="1600" height="120" fill="#f7c8b8" opacity=".12"/>
+
       <g class="plane">
-        <!-- fuselage -->
-        <path d="M640 380 C700 330 900 320 1300 350 L1600 380 L1600 560 L1250 575 C900 585 720 560 660 500 C625 465 620 410 640 380Z" fill="url(#hull)"/>
-        <!-- windows -->
-        <g fill="#3a4a7a" opacity=".75">
-          <circle cx="760" cy="430" r="5"/><circle cx="785" cy="429" r="5"/><circle cx="810" cy="428" r="5"/><circle cx="835" cy="428" r="5"/><circle cx="860" cy="428" r="5"/><circle cx="885" cy="428" r="5"/><circle cx="910" cy="429" r="5"/><circle cx="935" cy="429" r="5"/><circle cx="960" cy="430" r="5"/><circle cx="985" cy="431" r="5"/><circle cx="1010" cy="432" r="5"/><circle cx="1035" cy="433" r="5"/><circle cx="1060" cy="434" r="5"/><circle cx="1085" cy="435" r="5"/><circle cx="1110" cy="436" r="5"/><circle cx="1135" cy="437" r="5"/><circle cx="1160" cy="438" r="5"/><circle cx="1185" cy="439" r="5"/><circle cx="1210" cy="440" r="5"/>
+        <!-- soft shadow under fuselage -->
+        <path d="M640 345 C700 400 1000 470 1600 760 L1600 790 C1100 560 760 460 600 350Z" fill="#0a1450" opacity=".25" filter="url(#soft)"/>
+        <!-- wing (behind fuselage, drawn first) -->
+        <path d="M352 608 L560 600 L1180 590 L1560 600 L1580 700 L1160 650 L700 668 L368 640Z" fill="url(#wingTop)"/>
+        <path d="M368 640 L700 668 L1160 650 L1580 700 L1580 716 L1150 668 L700 684 L372 654Z" fill="#9aa6d6"/>
+        <!-- flaps -->
+        <g fill="#cfd6ee" stroke="#8f9bd0" stroke-width="1.2">
+          <path d="M900 656 L1010 653 L1030 676 L910 682Z"/><path d="M1040 652 L1150 650 L1170 672 L1055 676Z"/>
+          <path d="M1180 650 L1300 654 L1320 676 L1195 673Z"/><path d="M1330 656 L1450 664 L1470 686 L1345 679Z"/>
         </g>
-        <!-- wing -->
-        <path d="M920 540 L330 700 L300 690 L360 640 L1050 520Z" fill="#e9edf8"/>
-        <path d="M1200 548 L900 600 L560 700 L1100 585Z" fill="#fff" opacity=".6"/>
+        <!-- wing surface detail lines -->
+        <g stroke="#b7c0e0" stroke-width="1.5" fill="none" opacity=".9">
+          <path d="M420 610 Q860 596 1400 604"/><path d="M450 625 Q860 616 1380 624"/>
+        </g>
+        <!-- fuselage -->
+        <path d="M596 288 C612 262 650 250 720 246 C980 238 1300 262 1600 296 L1600 740 C1300 640 1000 550 790 452 C690 410 640 380 612 340 C596 318 590 302 596 288Z" fill="url(#hull)"/>
+        <!-- belly shading -->
+        <path d="M1600 560 L1600 740 C1300 640 1000 550 790 452 C700 412 650 385 625 352 C760 420 1100 500 1600 560Z" fill="#aeb9e0" opacity=".55"/>
+        <!-- cockpit windows -->
+        <path d="M612 296 C632 276 668 268 706 266 L700 292 C670 296 640 304 618 318Z" fill="#162349"/>
+        <!-- window row -->
+        <g fill="#2b3a6b" opacity=".85" id="wins"></g>
+        <!-- door outlines -->
+        <rect x="880" y="268" width="32" height="92" rx="9" transform="rotate(7 896 314)" fill="none" stroke="#c5ccea" stroke-width="2"/>
+        <rect x="1420" y="320" width="48" height="130" rx="10" transform="rotate(14 1444 385)" fill="none" stroke="#c5ccea" stroke-width="2"/>
+        <!-- livery -->
+        <text x="800" y="282" transform="rotate(5 800 282)" font-family="Roboto,Arial,sans-serif" font-weight="800" font-style="italic" font-size="52" letter-spacing="4" fill="#12307f">X-PLANE</text>
+        <path d="M722 300 L752 282 L752 318Z" fill="#c8102e"/>
+        <path d="M1600 520 C1300 440 1000 380 800 340" fill="none" stroke="#12307f" stroke-width="5" opacity=".15"/>
+        <!-- engine pylon + nacelle -->
+        <path d="M720 612 L890 626 L880 690 L770 676Z" fill="#c4cce6"/>
+        <ellipse cx="800" cy="690" rx="108" ry="58" fill="url(#eng)"/>
+        <ellipse cx="800" cy="680" rx="100" ry="22" fill="#fff" opacity=".18"/>
+        <ellipse cx="702" cy="690" rx="24" ry="52" fill="#e8ecfa"/>
+        <ellipse cx="704" cy="690" rx="16" ry="38" fill="#0b1448"/>
+        <path d="M884 676 L1010 700 L884 716Z" fill="#2c3149"/>
+        <path d="M896 684 L990 700 L896 706Z" fill="#8892b8"/>
         <!-- winglet -->
-        <path d="M310 700 L270 610 L300 600 L340 680Z" fill="#c8102e"/>
-        <path d="M300 690 L270 610 L282 604 L316 684Z" fill="#1a2a6c"/>
-        <!-- engine -->
-        <ellipse cx="780" cy="640" rx="95" ry="52" fill="#1c2f9e"/>
-        <ellipse cx="700" cy="640" rx="22" ry="48" fill="#0d1a63"/>
-        <path d="M850 630 L960 650 L850 670Z" fill="#2b2f45"/>
-        <!-- cockpit -->
-        <path d="M672 410 Q700 372 760 365 L744 400Z" fill="#1d2a52" opacity=".85"/>
+        <path d="M352 608 L296 520 L322 512 L388 600Z" fill="#c8102e"/>
+        <path d="M352 608 L296 520 L306 516 L366 604Z" fill="#12307f"/>
+        <path d="M328 520 L352 514 L390 596 L372 604Z" fill="#c8102e"/>
       </g>
+      <!-- pulsing touch ring -->
+      <g id="ring2"><circle cx="796" cy="694" r="26" fill="none" stroke="#f3e9a6" stroke-width="5"><animate attributeName="r" values="22;34;22" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.35;1" dur="2.2s" repeatCount="indefinite"/></circle></g>
     </svg>
-    <div class="ring" id="ring"></div>
-    <div class="load" id="splashLoad"><div id="splashTxt">Loading X-Plane IFE…</div><div class="bar"><i></i></div></div>
+        <div class="load" id="splashLoad"><div id="splashTxt">Loading X-Plane IFE…</div><div class="bar"><i></i></div></div>
   </div>
 
 <script>
@@ -403,6 +444,8 @@ function demo(){
     im.onload=()=>{$("splashBg").style.backgroundImage=`url(${f})`;$("splashBg").style.display="block";$("splashArt").style.display="none";};
     im.src=f;
   }
+  // window row following the fuselage slope
+  const wg=document.getElementById("wins"); if(wg){let h="";for(let i=0;i<34;i++){const t=i/33,x=690+t*880,y=318+(x-690)*0.265+Math.pow(t,2)*14,r=3.6+t*3.2;h+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r*0.9).toFixed(1)}" ry="${(r*1.25).toFixed(1)}"/>`;}wg.innerHTML=h;}
   let gone=false;
   const hide=()=>{if(gone)return;gone=true;sp.classList.add("hide");setTimeout(()=>sp.remove(),900);};
   sp.onclick=hide;
