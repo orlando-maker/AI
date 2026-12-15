@@ -192,8 +192,13 @@
         <rect x="880" y="268" width="32" height="92" rx="9" transform="rotate(7 896 314)" fill="none" stroke="#c5ccea" stroke-width="2"/>
         <rect x="1420" y="320" width="48" height="130" rx="10" transform="rotate(14 1444 385)" fill="none" stroke="#c5ccea" stroke-width="2"/>
         <!-- livery -->
-        <text x="800" y="282" transform="rotate(5 800 282)" font-family="Roboto,Arial,sans-serif" font-weight="800" font-style="italic" font-size="52" letter-spacing="4" fill="#12307f">X-PLANE</text>
-        <path d="M722 300 L752 282 L752 318Z" fill="#c8102e"/>
+        <!-- Delta-style widget + wordmark (non-commercial fan sim; remove these two lines to unbrand) -->
+        <g transform="rotate(5 760 290)">
+          <path d="M716 318 L748 252 L780 318Z" fill="#c8102e"/>
+          <path d="M728 312 L748 270 L768 312Z" fill="#9b0d24"/>
+          <path d="M738 306 L748 284 L758 306Z" fill="#e5384f"/>
+        </g>
+        <text x="800" y="296" transform="rotate(5 800 296)" font-family="Roboto,Arial,sans-serif" font-weight="800" font-style="italic" font-size="54" letter-spacing="5" fill="#12307f">DELTA</text>
         <path d="M1600 520 C1300 440 1000 380 800 340" fill="none" stroke="#12307f" stroke-width="5" opacity=".15"/>
         <!-- engine pylon + nacelle -->
         <path d="M720 612 L890 626 L880 690 L770 676Z" fill="#c4cce6"/>
@@ -211,7 +216,7 @@
       <!-- pulsing touch ring -->
       <g id="ring2"><circle cx="796" cy="694" r="26" fill="none" stroke="#f3e9a6" stroke-width="5"><animate attributeName="r" values="22;34;22" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;.35;1" dur="2.2s" repeatCount="indefinite"/></circle></g>
     </svg>
-        <div class="load" id="splashLoad"><div id="splashTxt">Loading X-Plane IFE…</div><div class="bar"><i></i></div></div>
+        <div class="load" id="splashLoad"><div id="splashTxt">Welcome aboard…</div><div class="bar"><i></i></div></div>
   </div>
 
 <script>
