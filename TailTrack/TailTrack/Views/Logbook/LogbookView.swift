@@ -43,6 +43,43 @@ struct LogbookView: View {
         }
     }
 
+    @ViewBuilder
+    private var flightListRows: some View {
+            Section {
+                totalsCard
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                statsRow
+                NavigationLink {
+                    PassportView()
+                } label: {
+                    Label("Airport Passport — every field you've visited",
+                          systemImage: "wallet.pass.fill")
+                        .font(.subheadline)
+                }
+            }
+            if !onThisDay.isEmpty {
+                Section("On this day") {
+                    ForEach(onThisDay) { memory in
+                        NavigationLink(value: memory.id) {
+                            memoryRow(memory)
+                        }
+                    }
+                }
+            }
+            Section("Flights") {
+                ForEach(logbook.flights) { flight in
+                    NavigationLink(value: flight.id) {
+                        LogbookRow(flight: flight)
+                    }
+                }
+                .onDelete { logbook.delete(at: $0) }
+            }
+
+    }
+
     private var listColumn: some View {
             Group {
                 if logbook.flights.isEmpty {
@@ -52,43 +89,22 @@ struct LogbookView: View {
                         description: Text("Track a flight from the Fly tab, or add past flights with the + button — type them in or scan a logbook page.")
                     )
                 } else {
-                    List(selection: $selectedFlightID) {
-                        Section {
-                            totalsCard
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(Color.clear)
+                    if sizeClass == .regular {
+                        // Wide screens show the list beside the open flight,
+                        // so the list tracks which flight is selected.
+                        List(selection: $selectedFlightID) {
+                            flightListRows
                         }
-                        Section {
-                            statsRow
-                            NavigationLink {
-                                PassportView()
-                            } label: {
-                                Label("Airport Passport — every field you've visited",
-                                      systemImage: "wallet.pass.fill")
-                                    .font(.subheadline)
+                    } else {
+                        // A selection binding on a phone swallows the tap, so
+                        // phone-width lists push the flight instead.
+                        List {
+                            flightListRows
+                        }
+                        .navigationDestination(for: UUID.self) { id in
+                            if let flight = logbook.flights.first(where: { $0.id == id }) {
+                                FlightDetailView(flight: flight)
                             }
-                        }
-                        if !onThisDay.isEmpty {
-                            Section("On this day") {
-                                ForEach(onThisDay) { memory in
-                                    NavigationLink(value: memory.id) {
-                                        memoryRow(memory)
-                                    }
-                                }
-                            }
-                        }
-                        Section("Flights") {
-                            ForEach(logbook.flights) { flight in
-                                NavigationLink(value: flight.id) {
-                                    LogbookRow(flight: flight)
-                                }
-                            }
-                            .onDelete { logbook.delete(at: $0) }
-                        }
-                    }
-                    .navigationDestination(for: UUID.self) { id in
-                        if let flight = logbook.flights.first(where: { $0.id == id }) {
-                            FlightDetailView(flight: flight)
                         }
                     }
                 }
