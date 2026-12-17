@@ -9,6 +9,7 @@ struct TailTrackApp: App {
     @State private var profile = ProfileStore()
     @State private var pro = ProStore()
     @State private var radio = RadioPlayer()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -24,6 +25,13 @@ struct TailTrackApp: App {
                     tracker.logbook = logbook
                     tracker.airports = airports
                     tracker.resumeInterruptedFlightIfAny()
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    switch phase {
+                    case .background: tracker.appDidEnterBackground()
+                    case .active: tracker.appBecameActive()
+                    default: break
+                    }
                 }
         }
     }

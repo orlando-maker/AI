@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import Observation
+import UIKit
 
 /// Live flight-following engine. Polls the open ADS-B networks for one
 /// aircraft, detects takeoff and landing, records the flown track, and
@@ -79,7 +80,14 @@ final class FlightTracker {
     /// touch-and-go or stop-and-go on the same flight, not a new one.
     private static let postLandingWatch: TimeInterval = 10 * 60
     /// Recovered flights older than this are left in the logbook as-is.
-    private static let resumeWindow: TimeInterval = 12 * 3600
+    /// Long enough for the longest nonstop flights plus the time it takes
+    /// someone to reopen the app after landing.
+    private static let resumeWindow: TimeInterval = 20 * 3600
+    /// How far back to look for the start of a flight that was already in
+    /// the air when tracking began.
+    private static let backfillLookback: TimeInterval = 24 * 3600
+    private var isCatchingUp = false
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     var isActive: Bool { phase != .idle }
 
@@ -285,56 +293,58 @@ final class FlightTracker {
         nearbyTraffic = traffic
     }
 
-    /// Joining a flight already in the air: pull the trail flown so far
-    /// (breadcrumbs) from the networks' trace archives, so the map shows the
-    /// whole flight and wheels-up/distance reflect the real departure, not
-    /// the moment tracking started.
+    /// Joining a flight already in the air: pull the earlier part of this
+    /// same flight from the networks' trace data (today's live trace and,
+    /// across UTC midnight, yesterday's archive) and put it in front of the
+    /// live track, so the map and the saved flight show the whole route
+    /// from departure, and wheels-up is the real takeoff time. Stretches
+    /// with no ADS-B coverage (open ocean) stay in the track as gaps; the
+    /// map draws them dashed.
     private func backfillHistoryIfNeeded() async {
         guard !didBackfillHistory, detector.hasFlown,
               let hex = discoveredHex, !hex.isEmpty else { return }
         backfillAttempts += 1
 
-        let history = await client.historicalTrack(hex: hex)
+        let since = (flight?.startedTracking ?? Date()).addingTimeInterval(-Self.backfillLookback)
+        let history = await client.trackSince(hex: hex, since: since)
+        guard !Task.isCancelled else { return }
         if history.isEmpty {
-            // Network hiccup or archive briefly missing — retry on the next
-            // few polls before giving up on the trail.
+            // Network hiccup or archive briefly missing: retry on the next
+            // few polls before giving up on the earlier trail.
             if backfillAttempts >= 4 { didBackfillHistory = true }
             return
         }
         didBackfillHistory = true
         guard var updated = flight else { return }
 
+        // This flight only: the trace can hold earlier legs the same day.
+        let thisFlight = FlightSegmenter.currentFlight(in: history)
         let cutoff = updated.track.first?.time ?? Date()
-        var older = history.filter { $0.time < cutoff }.sorted { $0.time < $1.time }
-
-        // A full-day trace can contain earlier flights; keep only from the
-        // most recent on-ground period onward (this flight's taxi-out).
-        if let lastGroundIndex = older.lastIndex(where: { $0.onGround }) {
-            older = Array(older[lastGroundIndex...])
-        }
+        var older = thisFlight.filter { $0.time < cutoff }
         guard older.count > 1 else { return }
-
-        // Thin very dense traces so the saved flight stays light.
-        if older.count > 1500 {
-            let step = older.count / 1500 + 1
-            older = older.enumerated().compactMap { $0.offset % step == 0 ? $0.element : nil }
-        }
+        older = FlightSegmenter.thinned(older)
 
         updated.track = older + updated.track
 
-        // True wheels-up: the first airborne point after the last on-ground
-        // point; if the trace starts already airborne, the earliest point
-        // known is the best available estimate.
-        if let lastGround = updated.track.lastIndex(where: { $0.onGround }),
-           lastGround + 1 < updated.track.count {
-            updated.takeoffTime = updated.track[lastGround + 1].time
-        } else if let first = updated.track.first, !first.onGround {
+        // True wheels-up: the first airborne point after the ground sample
+        // that precedes it. If the trace itself starts in the air, the
+        // departure isn't covered and the earliest point is the best
+        // estimate, which the logbook notes say.
+        if let first = older.first, first.onGround,
+           let airborne = older.first(where: { FlightSegmenter.isAirborne($0) }) {
+            updated.takeoffTime = airborne.time
+        } else if let first = older.first {
             updated.takeoffTime = min(updated.takeoffTime ?? first.time, first.time)
+            let note = "Tracking joined mid-flight; the path before \(Format.clockTime(first.time)) wasn't available."
+            if !updated.notes.contains(note) {
+                updated.notes = updated.notes.isEmpty ? note : updated.notes + "\n" + note
+            }
         }
 
         flight = updated
         autoFillDeparture()
-        statusDetail = "Live · flight history loaded"
+        statusDetail = "Live · earlier part of the flight loaded"
+        persistActiveFlight(force: true)
     }
 
     private func handle(_ snap: ADSBSnapshot) {
@@ -708,7 +718,8 @@ final class FlightTracker {
             groundSpeedKt: latest?.groundSpeedKt,
             remainingNM: remainingNM,
             etaEpoch: eta?.timeIntervalSince1970,
-            phaseLabel: phase.label
+            phaseLabel: phase.label,
+            updatedEpoch: Date().timeIntervalSince1970
         )
     }
 
@@ -806,10 +817,61 @@ final class FlightTracker {
         }
     }
 
+    // MARK: - Leaving and returning to the app
+
+    /// iOS suspends TailTrack soon after it leaves the screen, and without
+    /// a server nothing can poll while it is suspended. So the moment it
+    /// leaves, save the flight and refresh the Live Activity, and ask iOS
+    /// for the short extra time it grants to finish a poll in flight.
+    func appDidEnterBackground() {
+        guard isActive else { return }
+        persistActiveFlight(force: true)
+        if phase == .enroute || phase == .preflight {
+            liveActivity.update(liveActivityState())
+        }
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "TailTrack final poll") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            self?.endBackgroundTask()
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    /// Back on screen. If the app was away long enough to miss positions
+    /// (suspended, not terminated, so nothing relaunched it), refill the
+    /// gap from the networks' history and replay it through the same
+    /// takeoff and landing detector, then carry on with live polling.
+    func appBecameActive() {
+        endBackgroundTask()
+        guard isActive, !isCatchingUp,
+              phase == .searching || phase == .preflight || phase == .enroute || phase == .arrived
+        else { return }
+        let lastContact = detector.lastFreshPosition ?? flight?.startedTracking ?? Date()
+        guard Date().timeIntervalSince(lastContact) > 60 else { return }
+
+        isCatchingUp = true
+        pollTask?.cancel()
+        statusDetail = "Welcome back. Catching up on what TailTrack missed…"
+        pollTask = Task { [weak self] in
+            await self?.catchUpAfterInterruption()
+            self?.isCatchingUp = false
+            guard !Task.isCancelled else { return }
+            await self?.runPollLoop()
+        }
+    }
+
     private func catchUpAfterInterruption() async {
         guard let hex = discoveredHex, !hex.isEmpty,
               let since = flight?.track.last?.time ?? flight?.startedTracking else { return }
-        let history = await client.historicalTrack(hex: hex)
+        let history = await client.trackSince(hex: hex, since: since)
         guard !Task.isCancelled else { return }
         let missed = FlightSegmenter.thinned(
             history.filter { $0.time > since }.sorted { $0.time < $1.time }, limit: 2000)

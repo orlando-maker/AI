@@ -194,7 +194,12 @@ private struct LockScreenFlightView: View {
                     Text("· \(Int(gs.rounded())) kt")
                 }
                 Spacer()
-                if let eta = context.state.etaEpoch {
+                if context.isStale, let updated = context.state.updatedEpoch {
+                    // iOS suspended the app and nothing has refreshed this
+                    // for a while: say so, instead of looking live.
+                    Text("Updated ")
+                    + Text(Date(timeIntervalSince1970: updated), style: .time)
+                } else if let eta = context.state.etaEpoch {
                     Text("ETA ")
                     + Text(Date(timeIntervalSince1970: eta), style: .time)
                 } else {

@@ -326,6 +326,50 @@ struct ADSBClient {
         return []
     }
 
+    // MARK: - Recent hours (joining a flight already in the air)
+
+    /// Everything the networks recorded for this aircraft since `since`,
+    /// across UTC midnight. The live trace only covers the current UTC day,
+    /// so a flight that took off yesterday (UTC) needs yesterday's archive
+    /// as well. A day that isn't available simply contributes nothing, and
+    /// the caller gets what exists.
+    func trackSince(hex: String, since: Date) async -> [TrackPoint] {
+        let h = hex.lowercased()
+        let utc: Calendar = {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+            return calendar
+        }()
+        let todayUTC = utc.startOfDay(for: Date())
+        var days: [Date] = []
+        var day = utc.startOfDay(for: since)
+        while day <= todayUTC, days.count < 4 {
+            days.append(day)
+            guard let next = utc.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+
+        let fetched = await withTaskGroup(of: [TrackPoint].self) { group in
+            for archiveDay in days {
+                group.addTask {
+                    if archiveDay >= todayUTC {
+                        return await historicalTrack(hex: h)
+                    }
+                    return await archivedTrace(hex: h, utcDay: archiveDay, utc: utc)
+                }
+            }
+            var all: [TrackPoint] = []
+            for await chunk in group { all += chunk }
+            return all
+        }
+
+        var seen = Set<Int>()
+        return fetched
+            .filter { $0.time >= since }
+            .sorted { $0.time < $1.time }
+            .filter { seen.insert(Int($0.time.timeIntervalSince1970)).inserted }
+    }
+
     // MARK: - Past days (logbook backfill)
 
     /// Every position the networks recorded for this aircraft around one

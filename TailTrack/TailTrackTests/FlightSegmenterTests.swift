@@ -85,4 +85,48 @@ final class FlightSegmenterTests: XCTestCase {
         let json = Data(payload.utf8)
         XCTAssertEqual(ADSBClient.gunzipIfNeeded(json), json)
     }
+
+    // MARK: - Flight already in progress
+
+    private func cruise(_ from: TimeInterval, _ to: TimeInterval) -> [TrackPoint] {
+        stride(from: from, to: to, by: 60).map {
+            TrackPoint(time: base + $0, latitude: 60, longitude: -40, altitudeFt: 35_000,
+                       groundSpeedKt: 450, trackDeg: 60, verticalRateFpm: 0, onGround: false)
+        }
+    }
+
+    /// Joining over Greenland: the earlier part of the same flight is kept
+    /// from the ground sample before takeoff, even across a three-hour hole
+    /// in coverage over the ocean.
+    func testCurrentFlightSurvivesAnOceanCoverageGap() {
+        var trace = ground(0, 600)
+        trace += air(600, 1800)
+        trace += cruise(1800, 3600)
+        trace += cruise(3600 + 3 * hour, 3600 + 4 * hour)
+        let flight = FlightSegmenter.currentFlight(in: trace)
+        XCTAssertEqual(flight.first?.time, base + 570)
+        XCTAssertEqual(flight.last?.time, trace.last?.time)
+    }
+
+    /// An earlier leg the same day, a real stop, then the flight in
+    /// progress: only the flight in progress comes back.
+    func testCurrentFlightIgnoresEarlierLegs() {
+        var trace = ground(0, 300) + air(300, 2000) + ground(2000, 3000)
+        trace += air(3000, 4200)
+        let flight = FlightSegmenter.currentFlight(in: trace)
+        XCTAssertEqual(flight.first?.time, base + 2970)
+    }
+
+    /// Low, then a long silence, then flying again: it landed out of
+    /// coverage, so the later part is a new flight.
+    func testLowThenLongSilenceIsALanding() {
+        let low = (0..<10).map { i in
+            TrackPoint(time: base + Double(i) * 60, latitude: 37.5, longitude: -122.2,
+                       altitudeFt: 1200, groundSpeedKt: 90, trackDeg: 90,
+                       verticalRateFpm: 0, onGround: false)
+        }
+        let trace = low + air(40 * 60 + 600, 40 * 60 + 1200)
+        let flight = FlightSegmenter.currentFlight(in: trace)
+        XCTAssertEqual(flight.first?.time, base + 40 * 60 + 600)
+    }
 }

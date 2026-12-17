@@ -14,6 +14,9 @@ struct FlightActivityAttributes: ActivityAttributes {
         // suspended and can't push updates.
         var etaEpoch: Double?
         var phaseLabel: String
+        /// When the app last refreshed this. Optional so an activity
+        /// started by an older build still decodes.
+        var updatedEpoch: Double? = nil
     }
 
     var tailNumber: String

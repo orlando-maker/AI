@@ -28,6 +28,10 @@ enum FlightSegmenter {
     static let silenceSplit: TimeInterval = 25 * 60
     /// Shorter "flights" are noise: a hop across the ramp, a glitchy fix.
     static let minimumDuration: TimeInterval = 3 * 60
+    /// Between two consecutive track points, silence longer than this is a
+    /// hole in coverage (open ocean, polar routes). The map draws it as a
+    /// dashed line instead of a trail.
+    static let coverageGap: TimeInterval = 10 * 60
 
     static func flights(in raw: [TrackPoint]) -> [FlightSegment] {
         let points = raw.sorted { $0.time < $1.time }
@@ -72,6 +76,42 @@ enum FlightSegmenter {
         }
         close()
         return segments
+    }
+
+    /// The flight in progress at the end of a trace: from its takeoff (with
+    /// the last ground sample before it, which pins the departure) to the
+    /// newest point. Unlike `flights(in:)`, a long silence while the
+    /// aircraft was cruising is a coverage gap inside the same flight (an
+    /// ocean crossing), not a landing; silence only splits flights when the
+    /// aircraft was last seen low or on the ground.
+    static func currentFlight(in raw: [TrackPoint]) -> [TrackPoint] {
+        let points = raw.sorted { $0.time < $1.time }
+        var start: Int?
+        var lastAirborne: Int?
+        var groundSince: Date?
+
+        for (index, point) in points.enumerated() {
+            guard isAirborne(point) else {
+                if lastAirborne != nil, groundSince == nil { groundSince = point.time }
+                continue
+            }
+            var begins = start == nil
+            if let last = lastAirborne {
+                let before = points[last]
+                let silence = point.time.timeIntervalSince(before.time)
+                let landedOutOfCoverage = silence > silenceSplit
+                    && (before.onGround || (before.altitudeFt ?? 0) < 3000)
+                let stopped = groundSince.map { point.time.timeIntervalSince($0) >= fullStop } ?? false
+                if landedOutOfCoverage || stopped { begins = true }
+            }
+            if begins { start = index }
+            lastAirborne = index
+            groundSince = nil
+        }
+
+        guard let first = start else { return [] }
+        let lower = first > 0 && !isAirborne(points[first - 1]) ? first - 1 : first
+        return Array(points[lower...])
     }
 
     /// Positive evidence of flight. A parked transponder can report a

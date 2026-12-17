@@ -19,6 +19,10 @@ struct FlightMapView: View {
 
     @State private var camera: MapCameraPosition = .automatic
     @State private var followAircraft = false
+    /// The map's current rotation and zoom, so the plane points the right
+    /// way when the map is turned, and shrinks a little when zoomed way out.
+    @State private var mapHeading: Double = 0
+    @State private var mapDistance: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var plannedRoute: [CLLocationCoordinate2D] {
@@ -38,6 +42,8 @@ struct FlightMapView: View {
         let id: Int
         let coordinates: [CLLocationCoordinate2D]
         let color: Color
+        /// A stretch with no ADS-B coverage, drawn dashed.
+        var isGap = false
     }
 
     /// Low → high color ramp. Colors are assigned relative to THIS flight's
@@ -61,17 +67,32 @@ struct FlightMapView: View {
                    max(0, Int(fraction * Double(Self.rampColors.count))))
     }
 
-    private var trackCoordinates: [CLLocationCoordinate2D] {
-        track.map(\.coordinate)
-    }
-
     private var trackSegments: [TrackSegment] {
         guard track.count > 1 else { return [] }
         let range = altitudeRange
         var segments: [TrackSegment] = []
         var coords: [CLLocationCoordinate2D] = [track[0].coordinate]
         var currentBand = bandIndex(track[0].altitudeFt, in: range)
+        var previous = track[0]
         for point in track.dropFirst() {
+            // Silence this long is a hole in coverage (open ocean): close
+            // the trail, draw the hole as a dashed line, and start again.
+            if point.time.timeIntervalSince(previous.time) > FlightSegmenter.coverageGap {
+                if coords.count > 1 {
+                    segments.append(TrackSegment(id: segments.count,
+                                                 coordinates: coords,
+                                                 color: Self.rampColors[currentBand]))
+                }
+                segments.append(TrackSegment(id: segments.count,
+                                             coordinates: [previous.coordinate, point.coordinate],
+                                             color: .secondary,
+                                             isGap: true))
+                coords = [point.coordinate]
+                currentBand = bandIndex(point.altitudeFt, in: range)
+                previous = point
+                continue
+            }
+            previous = point
             let pointBand = bandIndex(point.altitudeFt, in: range)
             coords.append(point.coordinate)
             if pointBand != currentBand {
@@ -82,14 +103,25 @@ struct FlightMapView: View {
                 currentBand = pointBand
             }
         }
-        segments.append(TrackSegment(id: segments.count,
-                                     coordinates: coords,
-                                     color: Self.rampColors[currentBand]))
+        if coords.count > 1 {
+            segments.append(TrackSegment(id: segments.count,
+                                         coordinates: coords,
+                                         color: Self.rampColors[currentBand]))
+        }
         return segments
     }
 
+    /// Smaller when zoomed far out, full size up close.
+    private var markerScale: Double {
+        let near = 300_000.0, far = 3_000_000.0
+        guard mapDistance > near else { return 1 }
+        let t = min(1, (mapDistance - near) / (far - near))
+        return 1 - 0.25 * t
+    }
+
     var body: some View {
-        Map(position: $camera) {
+        let segments = trackSegments
+        return Map(position: $camera) {
             if plannedRoute.count > 1 {
                 MapPolyline(coordinates: plannedRoute)
                     .stroke(Color.secondary, style: StrokeStyle(lineWidth: 2, dash: [7, 7]))
@@ -97,16 +129,24 @@ struct FlightMapView: View {
 
             // A soft dark casing under the colored trail keeps it crisp
             // over any terrain — city grid, water, or satellite imagery.
-            if trackCoordinates.count > 1 {
-                MapPolyline(coordinates: trackCoordinates)
+            ForEach(segments.filter { !$0.isGap }) { segment in
+                MapPolyline(coordinates: segment.coordinates)
                     .stroke(Color.black.opacity(0.28),
                             style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             }
 
-            ForEach(trackSegments) { segment in
-                MapPolyline(coordinates: segment.coordinates)
-                    .stroke(segment.color,
-                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+            ForEach(segments) { segment in
+                if segment.isGap {
+                    // No coverage here: the aircraft flew this stretch, we
+                    // just couldn't hear it. Follow the great circle.
+                    MapPolyline(coordinates: segment.coordinates, contourStyle: .geodesic)
+                        .stroke(Color.primary.opacity(0.6),
+                                style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7]))
+                } else {
+                    MapPolyline(coordinates: segment.coordinates)
+                        .stroke(segment.color,
+                                style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                }
             }
 
             if let departure {
@@ -147,10 +187,10 @@ struct FlightMapView: View {
                                                               longitude: traffic.longitude)) {
                     VStack(spacing: 1) {
                         Image(systemName: "airplane")
-                            .font(.caption.weight(.bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.white)
-                            .rotationEffect(.degrees((traffic.trackDeg ?? 0) - 90))
-                            .padding(5)
+                            .rotationEffect(.degrees((traffic.trackDeg ?? 0) - 90 - mapHeading))
+                            .padding(3.5)
                             .background(Color(white: 0.28).opacity(0.85), in: Circle())
                             .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1))
                         if let alt = traffic.altitudeFt {
@@ -166,20 +206,9 @@ struct FlightMapView: View {
             }
 
             if let currentPosition {
-                Annotation(tailNumber, coordinate: currentPosition) {
-                    Image(systemName: "airplane")
-                        .font(.title.weight(.bold))
-                        .foregroundStyle(.white)
-                        .shadow(radius: 2)
-                        .rotationEffect(.degrees((currentTrackDeg ?? 90) - 90))
-                        .padding(10)
-                        .background(
-                            LinearGradient(colors: [Theme.accent, Theme.accentDeep],
-                                           startPoint: .top, endPoint: .bottom),
-                            in: Circle()
-                        )
-                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                        .shadow(color: Theme.accent.opacity(0.55), radius: 6)
+                Annotation(tailNumber, coordinate: currentPosition, anchor: .center) {
+                    AircraftMarker(headingDeg: currentTrackDeg, mapHeading: mapHeading)
+                        .scaleEffect(markerScale)
                 }
             }
         }
@@ -232,6 +261,10 @@ struct FlightMapView: View {
                 .padding(10)
             }
         }
+        .onMapCameraChange { context in
+            mapHeading = context.camera.heading
+            mapDistance = context.camera.distance
+        }
         .onChange(of: currentPosition?.latitude) { _, _ in
             updateFollowCamera(animated: true)
         }
@@ -247,5 +280,25 @@ struct FlightMapView: View {
         } else {
             camera = newCamera
         }
+    }
+}
+
+/// The aircraft on the map: a small plane glyph (about the size other
+/// flight trackers use) pointing along its track. The heading is relative
+/// to the map, so turning the map keeps the nose pointing the right way.
+struct AircraftMarker: View {
+    /// True track over the ground, in degrees; nil points east.
+    let headingDeg: Double?
+    let mapHeading: Double
+
+    var body: some View {
+        Image(systemName: "airplane")
+            .font(.system(size: 14, weight: .bold))
+            .foregroundStyle(.white)
+            .rotationEffect(.degrees((headingDeg ?? 90) - 90 - mapHeading))
+            .padding(4.5)
+            .background(Theme.accent, in: Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
     }
 }
