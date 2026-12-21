@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TailTrack: Flight Logbook</string>
+    <string name="tracking_channel">Flight tracking</string>
+    <string name="alerts_channel">Flight alerts</string>
+    <string name="playback_channel">Radio playback</string>
+</resources>
