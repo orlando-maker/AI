@@ -62,6 +62,15 @@ class ProStore(private val context: Context, private val scope: CoroutineScope, 
     private val _loading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _loading.asStateFlow()
 
+    /** Debug builds only: lets Pro screens be exercised without a Play Billing setup. */
+    private val _debugPro = MutableStateFlow(false)
+    val debugProOverride: StateFlow<Boolean> = _debugPro.asStateFlow()
+    fun setDebugPro(v: Boolean) {
+        if (!com.orlandonell.tailtrack.BuildConfig.DEBUG) return
+        _debugPro.value = v
+        if (v) _isPro.value = true else scope.launch { refreshEntitlement() }
+    }
+
     val trialLength: String? get() = _plans.value.firstNotNullOfOrNull { it.freeTrial }
 
     private val listener = PurchasesUpdatedListener { result, purchases ->
@@ -145,6 +154,7 @@ class ProStore(private val context: Context, private val scope: CoroutineScope, 
                 }
             }
         }
+        if (com.orlandonell.tailtrack.BuildConfig.DEBUG && _debugPro.value) entitled = true
         _isPro.value = entitled
         _hasChecked.value = true
         settings.setProCache(entitled)

@@ -42,6 +42,8 @@ class AppContainer(val app: Application) {
     val notifier = Notifier(app)
     val radio = com.orlandonell.tailtrack.service.RadioController(app, scope, settings)
 
+    val pathFinder = com.orlandonell.tailtrack.data.PastFlightPathFinder(scope, adsb, logbook, fleet, airports)
+
     @Volatile var showTraffic: Boolean = true
 
     val tracker = FlightTracker(

@@ -73,7 +73,7 @@ object Palette {
     val ProSky = Brush.linearGradient(listOf(Color(0xFF080D29), Color(0xFF1A1F61), Color(0xFF3D2E85)))
 
     /** Altitude band colors for tracks, low to high. */
-    val AltitudeBands = listOf(Color(0xFF2FA866), Color(0xFF8CBF2E), Color(0xFFE6B422), Color(0xFFED7A1F), Color(0xFFD62938))
+    val AltitudeBands = listOf(Color(0xFF34C759), Color(0xFF30B0C7), Color(0xFF007AFF), Color(0xFF5856D6), Color(0xFFAF52DE))
 }
 
 object TailTheme {

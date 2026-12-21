@@ -48,6 +48,30 @@ class LogbookStore(private val db: TailTrackDatabase, private val scope: Corouti
     }
 
     suspend fun deleteAll() = db.flights().deleteAll()
+
+    fun updateLandings(id: String, landings: Int) { get(id)?.let { add(it.copy(landingsCount = maxOf(0, landings))) } }
+
+    /**
+     * Attaches a found ADS-B segment to a logbook entry that had no path, taking the real takeoff and
+     * landing times. A logged flight time that differs a lot is kept in the notes, since the logbook figure is
+     * often Hobbs time while ADS-B measures wheels-up to touchdown.
+     */
+    fun attachHistoricalTrack(id: String, segment: com.orlandonell.tailtrack.domain.FlightSegment,
+                              departure: com.orlandonell.tailtrack.model.Airport?, destination: com.orlandonell.tailtrack.model.Airport?, hex: String) {
+        var f = get(id) ?: return
+        val logged = f.flightTimeSeconds
+        if (f.landingTime != null && logged != null && kotlin.math.abs(logged - segment.durationSeconds) >= 6 * 60) {
+            val line = "Logbook entry: ${"%.1f".format(java.util.Locale.US, logged / 3600)} h. Times below are from ADS-B."
+            f = f.copy(notes = if (f.notes.isEmpty()) line else f.notes + "\n" + line)
+        }
+        add(f.copy(
+            track = com.orlandonell.tailtrack.domain.FlightSegmenter.thinned(segment.points),
+            takeoffTime = segment.takeoff, landingTime = segment.landing,
+            startedTracking = segment.points.firstOrNull()?.time ?: segment.takeoff,
+            firstContact = segment.points.firstOrNull()?.time, icaoHex = hex,
+            departure = f.departure ?: departure, destination = f.destination ?: destination,
+        ))
+    }
 }
 
 /** The user's fleet of aircraft. */
@@ -80,6 +104,10 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
         val streams = stringPreferencesKey("radio_streams")
         val pastPathsUsed = stringPreferencesKey("past_path_flights")
         val homeAirport = stringPreferencesKey("home_airport")
+        val appearance = stringPreferencesKey("appearance")
+        val legalVersion = androidx.datastore.preferences.core.intPreferencesKey("legal_version")
+        val setupDone = booleanPreferencesKey("account_setup_done")
+        val tracksTried = stringPreferencesKey("past_tracks_tried")
     }
 
     val profile: StateFlow<PilotProfile?> = ds.data.map { p ->
@@ -87,6 +115,9 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val termsAcceptedAt: Flow<Long?> = ds.data.map { it[K.termsAccepted] }
+    val acceptedLegalVersion: Flow<Int> = ds.data.map { it[K.legalVersion] ?: 0 }
+    val setupDone: Flow<Boolean> = ds.data.map { it[K.setupDone] ?: false }
+    val appearance: Flow<String> = ds.data.map { it[K.appearance] ?: "system" }
     val accent: Flow<String> = ds.data.map { it[K.accent] ?: "safetyOrange" }
     val appIcon: Flow<String> = ds.data.map { it[K.icon] ?: "paper" }
     val useZulu: Flow<Boolean> = ds.data.map { it[K.zulu] ?: false }
@@ -99,8 +130,12 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
         p[K.streams]?.let { runCatching { AppJson.decodeFromString(ListSerializer(RadioStream.serializer()), it) }.getOrNull() } ?: emptyList()
     }
 
+    /** Delete Account: removes the pilot profile and any sign-in link, and sends the user back to account creation. */
+    suspend fun clearProfile() = ds.edit { it.remove(K.profile); it.remove(K.setupDone) }
     suspend fun saveProfile(p: PilotProfile) = ds.edit { it[K.profile] = AppJson.encodeToString(PilotProfile.serializer(), p) }
-    suspend fun acceptTerms() = ds.edit { it[K.termsAccepted] = System.currentTimeMillis() }
+    suspend fun acceptTerms(version: Int) = ds.edit { it[K.termsAccepted] = System.currentTimeMillis(); it[K.legalVersion] = version }
+    suspend fun setSetupDone() = ds.edit { it[K.setupDone] = true }
+    suspend fun setAppearance(v: String) = ds.edit { it[K.appearance] = v }
     suspend fun setAccent(id: String) = ds.edit { it[K.accent] = id }
     suspend fun setAppIcon(id: String) = ds.edit { it[K.icon] = id }
     suspend fun setZulu(v: Boolean) = ds.edit { it[K.zulu] = v }
