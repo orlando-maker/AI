@@ -32,6 +32,13 @@ enum GoogleAuth {
     static func signOut() {
         GIDSignIn.sharedInstance.signOut()
     }
+
+    /// Signs out and revokes TailTrack's access to the Google account, for
+    /// account deletion.
+    static func disconnect() {
+        GIDSignIn.sharedInstance.disconnect { _ in }
+        GIDSignIn.sharedInstance.signOut()
+    }
 }
 
 #else
@@ -51,6 +58,7 @@ enum GoogleAuth {
 
     static func handle(url: URL) {}
     static func signOut() {}
+    static func disconnect() {}
 }
 
 #endif

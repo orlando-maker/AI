@@ -10,8 +10,13 @@ struct ProfileView: View {
     @Environment(AirportStore.self) private var airports
     @Environment(ProStore.self) private var pro
     @Environment(LogbookStore.self) private var logbook
+    @Environment(FlightTracker.self) private var tracker
+    @Environment(RadioPlayer.self) private var radio
 
     @State private var editing = false
+    @State private var confirmingErase = false
+    @State private var reportingProblem = false
+    @State private var isErasing = false
     @State private var showingTraining = false
     @State private var showingAchievements = false
     @State private var signInErrorMessage: String?
@@ -39,19 +44,45 @@ struct ProfileView: View {
                     trainingCard
                     achievementsCard
                     signInSection
-                    Button("Delete Account", role: .destructive) {
-                        confirmingDelete = true
+                    Button {
+                        reportingProblem = true
+                    } label: {
+                        Label("Report a Problem", systemImage: "exclamationmark.bubble")
                     }
                     .font(.footnote)
-                    .confirmationDialog("Delete your TailTrack account?",
-                                        isPresented: $confirmingDelete,
-                                        titleVisibility: .visible) {
-                        Button("Delete Account", role: .destructive) {
-                            profileStore.deleteAccount()
+
+                    VStack(spacing: 4) {
+                        Button("Erase all TailTrack data", role: .destructive) {
+                            confirmingErase = true
                         }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("This removes your name, photo, home airports and any Sign in with Apple link from this device. Your logbook and aircraft stay until you delete them.")
+                        .font(.footnote)
+                        .disabled(isErasing)
+                        .confirmationDialog("Erase all TailTrack data?",
+                                            isPresented: $confirmingErase,
+                                            titleVisibility: .visible) {
+                            Button("Erase All Data", role: .destructive) {
+                                erase(.dataOnly)
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This permanently deletes every flight, aircraft, photo, setting and cached file from this iPhone. You stay signed in and TailTrack Pro stays on. This can't be undone.")
+                        }
+
+                        Button("Delete Account", role: .destructive) {
+                            confirmingDelete = true
+                        }
+                        .font(.footnote)
+                        .disabled(isErasing)
+                        .confirmationDialog("Delete your TailTrack account?",
+                                            isPresented: $confirmingDelete,
+                                            titleVisibility: .visible) {
+                            Button("Delete Account and All Data", role: .destructive) {
+                                erase(.account)
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This permanently deletes your account and everything on this iPhone: your profile, logbook, aircraft, photos, settings and achievements, and signs you out of Apple and Google. This can't be undone. TailTrack Pro purchases belong to your Apple ID, not your TailTrack account: they stay with it and can be restored any time with Restore Purchases.")
+                        }
                     }
                 }
                 .padding()
@@ -63,6 +94,9 @@ struct ProfileView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") { editing = true }
                 }
+            }
+            .sheet(isPresented: $reportingProblem) {
+                ReportProblemView()
             }
             .sheet(isPresented: $editing) {
                 NavigationStack { ProfileEditView() }
@@ -338,10 +372,21 @@ struct ProfileView: View {
         }
     }
 
+    private func erase(_ scope: DataEraser.Scope) {
+        isErasing = true
+        Task {
+            await DataEraser.erase(scope, airports: airports, fleet: fleet, logbook: logbook,
+                                   tracker: tracker, profile: profileStore, radio: radio)
+            isErasing = false
+        }
+    }
+
     private func handleAppleSignIn(_ result: Result<ASAuthorization, Error>) {
         switch result {
         case .success(let auth):
             guard let credential = auth.credential as? ASAuthorizationAppleIDCredential else { return }
+            let authorizationCode = credential.authorizationCode
+            Task { await AppleRevocation.registerSignIn(authorizationCode: authorizationCode) }
             var updated = profileStore.profile
             updated.appleUserID = credential.user
             if updated.name.isEmpty, let nameComponents = credential.fullName {

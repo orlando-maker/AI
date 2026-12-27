@@ -33,8 +33,7 @@ object LogbookScanParser {
             val dm = dateRegex.find(line) ?: continue
             val date = date(dm, pageYear, now) ?: continue
             val tokens = line.split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
-            // A bare number like "25" is a date fragment or an hours column, never a tail number.
-            val tail = tokens.firstOrNull { NNumber.isValid(it) && it.length >= 2 && it.any { ch -> ch.isLetter() } } ?: ""
+            val tail = findRegistration(line) ?: ""
             val idents = ArrayList<String>()
             for (t in tokens) {
                 if (t.length in 3..4 && t != tail && lookup(t) != null && t !in idents) idents += t
@@ -47,6 +46,28 @@ object LogbookScanParser {
                 toIdent = idents.getOrNull(1) ?: "", hours = hours)
         }
         return out
+    }
+
+    /** A hyphenated foreign registration: 1–2 character nationality mark, hyphen, 2–5 characters (D-EABC, G-ZBKE, OO-SSX, C-GABC). */
+    private val foreignRegistration = Regex("(?<![A-Z0-9])([A-Z0-9]{1,2})-([A-Z0-9]{2,5})(?![A-Z0-9])")
+
+    /**
+     * The first real aircraft registration in a scanned row, or null. Only registrations count: US N-numbers
+     * (N12345, or 152TT written without the N) and hyphenated foreign marks. A bare number such as "25" is a date
+     * fragment or an hours column, never a tail number, and a stray word is never a registration.
+     */
+    fun findRegistration(rawLine: String): String? {
+        val line = rawLine.uppercase()
+        for (m in foreignRegistration.findAll(line)) {
+            val (prefix, suffix) = m.destructured
+            // Both halves need a letter, so dates like 9-12 or 05-25 never match.
+            if (prefix.any { it.isLetter() } && suffix.any { it.isLetter() }) return m.value
+        }
+        for (token in line.split(Regex("[^A-Z0-9]+")).filter { it.length >= 2 }) {
+            if (token.none { it.isLetter() } || token.none { it.isDigit() }) continue
+            if (NNumber.isValid(token)) return NNumber.normalize(token)
+        }
+        return null
     }
 
     private fun date(m: MatchResult, fallbackYear: Int?, now: Long): Long? {

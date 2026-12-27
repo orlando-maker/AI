@@ -182,6 +182,15 @@ final class AirportStore {
         }
     }
 
+    /// Drops the downloaded worldwide database and goes back to the built-in
+    /// list; `DataEraser` removes the cached file. It downloads again on the
+    /// next launch.
+    func resetToStarter() {
+        loadStarter()
+        lastUpdated = nil
+        downloadError = nil
+    }
+
     private func loadStarter() {
         guard let url = Bundle.main.url(forResource: "airports-starter", withExtension: "json"),
               let data = try? Data(contentsOf: url),
@@ -235,6 +244,7 @@ final class AirportStore {
             apply(parsed, full: true)
             lastUpdated = Date()
         } catch {
+            AppLog.log("airports", "database download failed: \(error.localizedDescription)")
             downloadError = error.localizedDescription
         }
     }

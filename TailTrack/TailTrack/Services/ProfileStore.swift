@@ -34,15 +34,16 @@ final class ProfileStore {
         GoogleAuth.signOut()
     }
 
-    /// Deletes the pilot account: name, photo, home airports, certificate
-    /// line and any sign-in link. The app then asks to set up a new
-    /// account. Flights and aircraft stay on the device until the pilot
-    /// deletes them or the app.
+    /// Resets the pilot profile: name, photo, home airports, certificate
+    /// line, and every sign-in link (Google access is revoked too). Called
+    /// by `DataEraser` as part of Delete Account, which also erases the
+    /// logbook, aircraft and everything else and returns to onboarding.
     func deleteAccount() {
-        signOut()
+        profile.appleUserID = nil
+        profile.googleUserID = nil
+        GoogleAuth.disconnect()
         ImageStore.delete(profile.avatarFileName)
         profile = PilotProfile()
-        UserDefaults.standard.set(false, forKey: "hasCompletedAccountSetup")
     }
 
     private func save() {

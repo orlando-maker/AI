@@ -68,6 +68,13 @@ class RadioController(private val context: Context, private val scope: Coroutine
         }
     }
 
+    /** Stops playback and forgets every saved receiver (the saved list is removed from settings by the eraser). */
+    fun eraseAll() {
+        stop()
+        _streams.value = emptyList()
+        _error.value = null
+    }
+
     fun stop() {
         controller?.run { stop(); clearMediaItems() }
         _playing.value = null; _buffering.value = false

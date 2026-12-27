@@ -16,6 +16,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.orlandonell.tailtrack.data.AppLog
 import com.orlandonell.tailtrack.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +78,7 @@ class ProStore(private val context: Context, private val scope: CoroutineScope, 
         when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> scope.launch { purchases?.forEach { handle(it) }; refreshEntitlement() }
             BillingClient.BillingResponseCode.USER_CANCELED -> {}
-            else -> _error.value = result.debugMessage.ifEmpty { "Purchase failed." }
+            else -> { AppLog.log("billing", "purchase failed (code ${result.responseCode})"); _error.value = result.debugMessage.ifEmpty { "Purchase failed." } }
         }
     }
 

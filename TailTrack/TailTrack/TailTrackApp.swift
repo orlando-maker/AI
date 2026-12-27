@@ -22,14 +22,24 @@ struct TailTrackApp: App {
                 .environment(pro)
                 .environment(radio)
                 .task {
+                    AppLog.log("app", "launch \(ProblemReport.appVersion) (\(ProblemReport.appBuild))")
                     tracker.logbook = logbook
                     tracker.airports = airports
                     tracker.resumeInterruptedFlightIfAny()
+                    // A Sign in with Apple revocation that didn't finish
+                    // when the account was deleted.
+                    await AppleRevocation.retryPendingIfNeeded()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
-                    case .background: tracker.appDidEnterBackground()
-                    case .active: tracker.appBecameActive()
+                    case .background:
+                        AppLog.log("app", "background")
+                        AppLog.shared.flush()
+                        tracker.appDidEnterBackground()
+                    case .active:
+                        AppLog.log("app", "active")
+                        tracker.appBecameActive()
+                        Task { await AppleRevocation.retryPendingIfNeeded() }
                     default: break
                     }
                 }

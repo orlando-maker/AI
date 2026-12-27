@@ -121,6 +121,7 @@ final class FlightTracker {
         )
         resetRadioLog()
         phase = .searching
+        AppLog.log("tracker", "started tracking (personal aircraft)")
         NotificationManager.requestAuthorization()
         persistActiveFlight(force: true)
 
@@ -182,6 +183,7 @@ final class FlightTracker {
         )
         resetRadioLog()
         phase = .searching
+        AppLog.log("tracker", "started tracking (crew mode)")
         NotificationManager.requestAuthorization()
         persistActiveFlight(force: true)
 
@@ -270,6 +272,7 @@ final class FlightTracker {
             await refreshNearbyTraffic()
         } catch {
             statusDetail = error.localizedDescription
+            AppLog.log("tracker", "poll failed: \(error.localizedDescription)")
         }
     }
 
@@ -315,6 +318,7 @@ final class FlightTracker {
             return
         }
         didBackfillHistory = true
+        AppLog.log("tracker", "backfill loaded \(history.count) earlier positions")
         guard var updated = flight else { return }
 
         // This flight only: the trace can hold earlier legs the same day.
@@ -430,6 +434,8 @@ final class FlightTracker {
     }
 
     private func updatePhase(source: String) {
+        let before = phase
+        defer { if phase != before { AppLog.log("tracker", "phase \(before.rawValue) → \(phase.rawValue)") } }
         switch detector.mode {
         case .waiting:
             phase = .preflight
@@ -554,6 +560,7 @@ final class FlightTracker {
 
         phase = .arrived
         statusDetail = "Landed"
+        AppLog.log("tracker", "landing declared (\(detector.landingCount) touchdowns)")
         liveActivity.end(liveActivityState())
 
         if let f = flight, f.isMeaningful {
@@ -724,6 +731,7 @@ final class FlightTracker {
     }
 
     private func endDueToSignalLoss() {
+        AppLog.log("tracker", "signal lost; waiting for landing details")
         phase = .signalLost
         statusDetail = "Transponder signal lost — set the landing time when you're down."
         cancelPolling()
@@ -899,6 +907,7 @@ final class FlightTracker {
             updatePhase(source: "flight history")
             apply(events)
         }
+        AppLog.log("tracker", "caught up \(missed.count) missed positions")
         statusDetail = "Caught up · \(missed.count) missed positions recovered"
         persistActiveFlight(force: true)
     }

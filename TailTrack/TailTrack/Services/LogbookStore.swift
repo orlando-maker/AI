@@ -59,6 +59,16 @@ final class LogbookStore {
         save()
     }
 
+    /// Empties the logbook in memory without writing anything back. The
+    /// files themselves (and the backup) are removed by `DataEraser`.
+    func eraseAll() {
+        flights.forEach { Self.deletePhotos(of: $0) }
+        flights = []
+        storageIssue = nil
+        fileIsKnownGood = false
+        savesBlocked = false
+    }
+
     func delete(at offsets: IndexSet) {
         offsets.map { flights[$0] }.forEach { Self.deletePhotos(of: $0) }
         flights.remove(atOffsets: offsets)
@@ -163,6 +173,7 @@ final class LogbookStore {
         let kept = keptAs.map { " The damaged file is kept as \($0) in TailTrack's folder in the Files app." } ?? ""
         if let restored = Self.read(Self.backupURL) {
             flights = restored
+            AppLog.log("logbook", "file damaged; restored backup")
             storageIssue = "Your logbook file was damaged, so TailTrack restored the last good copy." + kept
         } else {
             storageIssue = "Your logbook file couldn't be read, and there's no backup yet. Nothing was deleted." + kept
@@ -205,6 +216,7 @@ final class LogbookStore {
             try data.write(to: Self.fileURL, options: .atomic)
             fileIsKnownGood = true
         } catch {
+            AppLog.log("logbook", "save failed: \(error.localizedDescription)")
             storageIssue = "Couldn't save your logbook (\(error.localizedDescription)). Your flights are still here, and TailTrack will try again with the next change."
         }
     }

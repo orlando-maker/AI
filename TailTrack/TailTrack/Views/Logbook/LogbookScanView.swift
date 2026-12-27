@@ -10,16 +10,6 @@ struct LogbookScanView: View {
     @Environment(FleetStore.self) private var fleet
     @Environment(\.dismiss) private var dismiss
 
-    struct ScannedEntry: Identifiable {
-        let id = UUID()
-        var include = true
-        var date: Date
-        var tailNumber: String
-        var fromIdent: String
-        var toIdent: String
-        var hours: Double
-    }
-
     @State private var photoSelection: PhotosPickerItem?
     @State private var importingFile = false
     @State private var pageImage: UIImage?
@@ -166,93 +156,11 @@ struct LogbookScanView: View {
         pageImage = image
         do {
             let rows = try await LogbookScanner.recognizeRows(in: image)
-            entries = parse(rows: rows)
+            entries = LogbookScanParser.parse(rows: rows, lookup: { airports.lookup($0) })
             scanned = true
         } catch {
             errorMessage = "Text recognition failed: \(error.localizedDescription)"
         }
-    }
-
-    /// Heuristic row parser: a row becomes a candidate entry when it has a
-    /// date plus at least one more logbook-shaped field (tail number,
-    /// airport idents that exist in the database, or a decimal hours value).
-    private func parse(rows: [String]) -> [ScannedEntry] {
-        // Year optional: many logbooks write "9/2" and put the year once at
-        // the top of the column ("2025", then "2026" when it changes).
-        // Slash or dash only, so an hours value like "1.3" never reads as a date.
-        let dateRegex = try! NSRegularExpression(pattern: #"\b(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?\b"#)
-        let yearRegex = try! NSRegularExpression(pattern: #"\b(20\d{2})\b"#)
-        var pageYear: Int?
-        let hoursRegex = try! NSRegularExpression(pattern: #"\b(\d{1,2}\.\d)\b"#)
-
-        var results: [ScannedEntry] = []
-        for row in rows {
-            let line = row.uppercased()
-            let range = NSRange(line.startIndex..., in: line)
-
-            if let yearMatch = yearRegex.firstMatch(in: line, range: range),
-               let r = Range(yearMatch.range(at: 1), in: line),
-               dateRegex.firstMatch(in: line, range: range) == nil {
-                pageYear = Int(line[r])
-                continue
-            }
-            guard let dateMatch = dateRegex.firstMatch(in: line, range: range),
-                  let date = date(from: dateMatch, in: line, fallbackYear: pageYear) else { continue }
-
-            let tokens = line.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-                .map(String.init)
-
-            let tail = tokens.first { NNumber.isValid($0) && $0.count >= 2 } ?? ""
-
-            var idents: [String] = []
-            for token in tokens where (3...4).contains(token.count) && token != tail {
-                if airports.lookup(token) != nil && !idents.contains(token) {
-                    idents.append(token)
-                }
-                if idents.count == 2 { break }
-            }
-
-            var hours = 0.0
-            let hourMatches = hoursRegex.matches(in: line, range: range)
-            if let last = hourMatches.last, let r = Range(last.range(at: 1), in: line) {
-                hours = Double(line[r]) ?? 0
-            }
-
-            let signals = (tail.isEmpty ? 0 : 1) + (idents.isEmpty ? 0 : 1) + (hours > 0 ? 1 : 0)
-            guard signals >= 1 else { continue }
-
-            results.append(ScannedEntry(
-                date: date,
-                tailNumber: tail,
-                fromIdent: idents.first ?? "",
-                toIdent: idents.count > 1 ? idents[1] : "",
-                hours: hours
-            ))
-        }
-        return results
-    }
-
-    private func date(from match: NSTextCheckingResult, in line: String, fallbackYear: Int?) -> Date? {
-        func component(_ index: Int) -> Int? {
-            Range(match.range(at: index), in: line).flatMap { Int(line[$0]) }
-        }
-        guard let month = component(1), let day = component(2),
-              (1...12).contains(month), (1...31).contains(day) else { return nil }
-        let calendar = Calendar.current
-        if var year = component(3) {
-            if year < 100 { year += 2000 }
-            guard (1990...2100).contains(year) else { return nil }
-            return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))
-        }
-        // No year on the row: the page's year, else the most recent such
-        // date that isn't in the future.
-        let thisYear = calendar.component(.year, from: Date())
-        let year = fallbackYear ?? thisYear
-        guard let dated = calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) else { return nil }
-        if fallbackYear == nil, dated > Date() {
-            return calendar.date(from: DateComponents(year: year - 1, month: month, day: day, hour: 12))
-        }
-        return dated
     }
 
     private func importEntries() {

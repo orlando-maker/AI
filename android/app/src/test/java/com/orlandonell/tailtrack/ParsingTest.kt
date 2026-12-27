@@ -79,11 +79,63 @@ class ParsingTest {
         assertEquals("N1234C", entries[1].tailNumber)
     }
 
+    @Test fun onlyRealRegistrationsCountAsTailNumbers() {
+        fun reg(s: String) = LogbookScanParser.findRegistration(s)
+        assertEquals("N12345", reg("9/2 N12345 KSQL KPAO 1.3"))
+        assertEquals("D-EABC", reg("4/7/25 D-EABC EDDF EDDM 2.1"))
+        assertEquals("G-ZBKE", reg("g-zbke EGLL 1.0"))
+        assertEquals("OO-SSX", reg("12/3 OO-SSX EBBR 0.9"))
+        assertEquals("C-GABC", reg("5/5 C-GABC CYVR"))
+        assertEquals("N152TT", reg("3/3 152TT KSQL"))           // N omitted by the pilot
+        // Date fragments, hours, bare numbers and words are not registrations.
+        assertNull(reg("9/9/25 25 KPAO 0.8"))
+        assertNull(reg("9-12 25 1.3"))
+        assertNull(reg("TOTAL 12345 2.1"))
+        assertNull(reg("SEP-12 LOCAL FLIGHT"))
+        assertNull(reg("KSQL KPAO"))
+        assertNull(reg("05-25"))
+    }
+
+    @Test fun scanRowWithBareNumberHasNoTail() {
+        val e = LogbookScanParser.parse(listOf("9/9/25 25 KSQL 0.8"), { if (it == "KSQL") Airport("KSQL", "x", 0.0, 0.0) else null }, now = 1_790_000_000_000L)
+        assertEquals(1, e.size); assertEquals("", e[0].tailNumber)
+    }
+
     @Test fun exportsHaveHeadersAndEscaping() {
         val f = Flight(tailNumber = "N152TT", startedTracking = 1_700_000_000_000L, takeoffTime = 1_700_000_000_000L, landingTime = 1_700_003_600_000L,
             track = listOf(pt(1_700_000_000, 37.5), pt(1_700_000_010, 37.6)), notes = "Smooth, \"fun\" flight")
         assertTrue(FlightExport.gpx(f).contains("<trkpt lat=\"37.5\""))
         assertTrue(FlightExport.csv(f).startsWith("time,latitude"))
         assertTrue(FlightExport.logbookCsv(listOf(f)).contains("\"Smooth, \"\"fun\"\" flight\""))
+    }
+}
+
+class ProblemReportTest {
+    private val report = com.orlandonell.tailtrack.domain.ProblemReport("Google Pixel 8", "15 (API 35)", "1.0", "1", "en-US", true, "N152TT · KSQL → KPAO (En route)")
+
+    @Test fun subjectAndRecipient() {
+        assertEquals("TailTrack bug report – v1.0 (1)", report.subject)
+        assertEquals("cs@orlandonell.com", com.orlandonell.tailtrack.domain.ProblemReport.RECIPIENT)
+    }
+
+    @Test fun bodyHasPromptAndDetails() {
+        assertTrue(report.body.startsWith("What went wrong?"))
+        for (line in listOf("Device: Google Pixel 8", "Android: 15 (API 35)", "App: 1.0 (1)", "Language: en-US", "TailTrack Pro: active", "Tracking: N152TT · KSQL → KPAO (En route)"))
+            assertTrue(line, report.body.contains(line))
+        assertFalse(report.copy(isPro = false, trackedFlight = null).details.contains("Tracking:"))
+        assertTrue(report.copy(isPro = false).details.contains("not active"))
+    }
+
+    @Test fun plainTextIncludesLogOnlyWhenGiven() {
+        assertTrue(report.plainText("line1").contains("——— Recent log ———\nline1"))
+        assertFalse(report.plainText(null).contains("Recent log"))
+    }
+
+    @Test fun logKeepsOnlyTheLast200Lines() {
+        com.orlandonell.tailtrack.data.AppLog.clear()
+        repeat(250) { com.orlandonell.tailtrack.data.AppLog.log("t", "line $it") }
+        val text = com.orlandonell.tailtrack.data.AppLog.recentText().split("\n")
+        assertEquals(200, text.size); assertTrue(text.first().endsWith("line 50")); assertTrue(text.last().endsWith("line 249"))
+        com.orlandonell.tailtrack.data.AppLog.clear()
     }
 }

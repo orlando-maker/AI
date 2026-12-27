@@ -163,6 +163,8 @@ struct CreateAccountView: View {
         switch result {
         case .success(let auth):
             guard let credential = auth.credential as? ASAuthorizationAppleIDCredential else { return }
+            let authorizationCode = credential.authorizationCode
+            Task { await AppleRevocation.registerSignIn(authorizationCode: authorizationCode) }
             var updated = profileStore.profile
             updated.appleUserID = credential.user
             profileStore.profile = updated

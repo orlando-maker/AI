@@ -132,6 +132,13 @@ final class PastFlightPathFinder {
         current == flightID || queue.contains(flightID)
     }
 
+    /// Forgets queued work and cached archive lookups (used when data is erased).
+    func reset() {
+        queue.removeAll()
+        dayCache = [:]
+        lastReport = nil
+    }
+
     func dismissReport() {
         lastReport = nil
     }

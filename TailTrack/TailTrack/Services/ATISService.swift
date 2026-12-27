@@ -168,6 +168,13 @@ actor FrequencyDirectory {
         "KSQL": [AirportFrequency(type: "GND", description: "GROUND", mhz: 118.025)],
     ]
 
+    /// Forgets the in-memory table (the cached file lives in Caches and is
+    /// removed by `DataEraser`).
+    func reset() {
+        table = nil
+        loading = nil
+    }
+
     func frequencies(for ident: String) async -> [AirportFrequency] {
         let table = await loadTable()
         let key = ident.uppercased()

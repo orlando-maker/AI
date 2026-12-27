@@ -79,6 +79,12 @@ final class FleetStore {
         save()
     }
 
+    /// Empties the fleet in memory; `DataEraser` removes the file.
+    func eraseAll() {
+        aircraft.forEach { ImageStore.delete($0.photoFileName) }
+        aircraft = []
+    }
+
     func delete(_ plane: Aircraft) {
         ImageStore.delete(plane.photoFileName)
         aircraft.removeAll { $0.id == plane.id }

@@ -1,6 +1,7 @@
 package com.orlandonell.tailtrack.tracking
 
 import com.orlandonell.tailtrack.data.AdsbClient
+import com.orlandonell.tailtrack.data.AppLog
 import com.orlandonell.tailtrack.data.AdsbSnapshot
 import com.orlandonell.tailtrack.data.AirportStore
 import com.orlandonell.tailtrack.data.AtisReport
@@ -188,6 +189,7 @@ class FlightTracker(
             startedTracking = System.currentTimeMillis(),
         )
         _state.value = TrackerState(Phase.SEARCHING, flight, null, "Contacting ADS-B networks…", aircraft, null)
+        AppLog.log("tracker", "started tracking (personal aircraft)")
         begin()
     }
 
@@ -199,6 +201,7 @@ class FlightTracker(
         val flight = Flight(tailNumber = normalized, departure = departure, destination = destination,
             startedTracking = System.currentTimeMillis())
         _state.value = TrackerState(Phase.SEARCHING, flight, null, "Contacting ADS-B networks…", null, normalized)
+        AppLog.log("tracker", "started tracking (crew mode)")
         begin()
     }
 
@@ -261,6 +264,7 @@ class FlightTracker(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLog.log("tracker", "poll failed: ${e.message}")
             update { copy(statusDetail = e.message ?: "Network error") }
         }
     }
@@ -287,6 +291,7 @@ class FlightTracker(
         val history = client.trackSince(hex, since)
         if (history.isEmpty()) { if (backfillAttempts >= 4) didBackfillHistory = true; return }
         didBackfillHistory = true
+        AppLog.log("tracker", "backfill loaded ${history.size} earlier positions")
         val flight = s.flight ?: return
 
         val thisFlight = FlightSegmenter.currentFlight(history)
@@ -386,6 +391,11 @@ class FlightTracker(
     }
 
     private fun updatePhase(source: String) {
+        val before = s.phase
+        try { applyMode(source) } finally { if (s.phase != before) AppLog.log("tracker", "phase ${before.name} → ${s.phase.name}") }
+    }
+
+    private fun applyMode(source: String) {
         when (detector.mode) {
             FlightPhaseDetector.Mode.WAITING -> update { copy(phase = Phase.PREFLIGHT, statusDetail = "On ground via $source") }
             FlightPhaseDetector.Mode.AIRBORNE -> update { copy(phase = Phase.ENROUTE, statusDetail = "Live via $source") }
@@ -455,6 +465,7 @@ class FlightTracker(
                 }
             } else updated = updated.copy(destination = actual)
         }
+        AppLog.log("tracker", "landing declared (${detector.landingCount} touchdowns)")
         update { copy(flight = updated, phase = Phase.ARRIVED, statusDetail = "Landed") }
         if (updated.isMeaningful) { logbook.add(updated); captureWeather(updated) }
         persistActiveFlight(force = true)
@@ -549,6 +560,7 @@ class FlightTracker(
     }
 
     private fun endDueToSignalLoss() {
+        AppLog.log("tracker", "signal lost; waiting for landing details")
         pollJob?.cancel()
         update { copy(phase = Phase.SIGNAL_LOST, statusDetail = "Transponder signal lost — set the landing time when you're down.") }
         activeStore.clear()
@@ -641,6 +653,7 @@ class FlightTracker(
             updatePhase("flight history")
             apply(events)
         }
+        AppLog.log("tracker", "caught up ${missed.size} missed positions")
         update { copy(statusDetail = "Caught up · ${missed.size} missed positions recovered") }
         persistActiveFlight(force = true)
     }

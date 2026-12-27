@@ -65,16 +65,32 @@ class AppContainer(val app: Application) {
         }
     }
 
-    /** Delete Account: erases every local trace of the user. */
-    suspend fun deleteEverything() {
+    /**
+     * Erases TailTrack's data from this phone: flights, aircraft, photos, settings and every cache.
+     * With [keepAccount] (the Profile tab's "Erase all TailTrack data") the pilot profile, its photo, the
+     * sign-in link and the accepted terms stay, so the user remains signed in; Pro lives in Google Play and
+     * is untouched either way.
+     */
+    suspend fun deleteEverything(keepAccount: Boolean = false) {
+        val avatar = if (keepAccount) settings.profile.value?.avatarFileName else null
         tracker.reset()
+        radio.eraseAll()
         logbook.deleteAll()
         fleet.deleteAll()
-        settings.clearAll()
+        if (keepAccount) settings.clearAllExceptAccount() else settings.clearAll()
         airports.clearCache()
         frequencies.clearCache()
-        app.filesDir.listFiles()?.forEach { if (it.isFile && it.name != "datastore") it.delete() }
+        com.orlandonell.tailtrack.data.AppLog.clear()
+        // Everything in app storage except the DataStore folder (and the kept avatar photo).
+        app.filesDir.listFiles()?.forEach { f ->
+            when {
+                f.name == "datastore" -> {}
+                f.name == "photos" && f.isDirectory -> f.listFiles()?.forEach { p -> if (p.name != avatar) p.deleteRecursively() }
+                else -> f.deleteRecursively()
+            }
+        }
         app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        airports.load()   // back to the built-in starter list; the full database downloads again next launch
     }
 }
 
@@ -84,6 +100,8 @@ class TailTrackApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.orlandonell.tailtrack.data.AppLog.init(this)
+        com.orlandonell.tailtrack.data.AppLog.log("app", "launch")
         container = AppContainer(this)
         Notifier.createChannels(this)
     }

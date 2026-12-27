@@ -85,6 +85,14 @@ final class RadioPlayer {
         player.play()
     }
 
+    /// Stops playback and forgets every saved receiver (the saved list is
+    /// removed from UserDefaults by `DataEraser`).
+    func eraseAll() {
+        stop()
+        streams = []
+        errorMessage = nil
+    }
+
     func stop() {
         player?.pause()
         player = nil

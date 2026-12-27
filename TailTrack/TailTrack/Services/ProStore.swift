@@ -67,6 +67,7 @@ final class ProStore {
             products = try await Product.products(for: ProductID.all)
                 .sorted { $0.price < $1.price }
         } catch {
+            AppLog.log("store", "product load failed: \(error.localizedDescription)")
             purchaseError = "Couldn't load products: \(error.localizedDescription)"
         }
         await refreshTrialEligibility()
@@ -142,6 +143,7 @@ final class ProStore {
                 break
             }
         } catch {
+            AppLog.log("store", "purchase failed: \(error.localizedDescription)")
             purchaseError = error.localizedDescription
         }
     }

@@ -90,6 +90,7 @@ fun ProfileScreen(nav: NavController) {
     val isPro by container.pro.isPro.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmErase by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val p = profile ?: return
 
@@ -144,11 +145,13 @@ fun ProfileScreen(nav: NavController) {
 
         Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TextButton({ reporting = true }) { Text("Report a Problem", color = c.secondary, fontSize = 13.sp) }
             TextButton({ confirmDelete = true }) { Text("Delete Account", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             TextButton({ confirmErase = true }) { Text("Erase all TailTrack data", color = c.secondary, fontSize = 12.sp) }
         }
     }
 
+    if (reporting) ReportProblemDialog { reporting = false }
     if (confirmDelete) AlertDialog({ confirmDelete = false }, title = { Text("Delete your TailTrack account?") },
         text = { Text("This removes your name, photo, home airports and any Google sign-in link from this device. Your logbook and aircraft stay until you delete them.") },
         confirmButton = { TextButton({
@@ -158,8 +161,8 @@ fun ProfileScreen(nav: NavController) {
         }) { Text("Delete Account", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
     if (confirmErase) AlertDialog({ confirmErase = false }, title = { Text("Erase everything?") },
-        text = { Text("This permanently deletes your profile, every logbook flight, aircraft, photo and setting from this phone. It can't be undone.") },
-        confirmButton = { TextButton({ confirmErase = false; scope.launch { container.deleteEverything() } }) { Text("Erase All Data", color = MaterialTheme.colorScheme.error) } },
+        text = { Text("This permanently deletes every flight, aircraft, photo, setting and cached file from this phone. You stay signed in and TailTrack Pro stays on. This can't be undone.") },
+        confirmButton = { TextButton({ confirmErase = false; scope.launch { container.deleteEverything(keepAccount = true) } }) { Text("Erase All Data", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton({ confirmErase = false }) { Text("Cancel") } })
 }
 

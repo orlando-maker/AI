@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var foundFirstEgg = false
     @State private var showingSecret = false
     @State private var redeemingCode = false
+    @State private var reportingProblem = false
     @AppStorage(AppearanceSetting.storageKey) private var appearanceRaw = AppearanceSetting.system.rawValue
 
     var body: some View {
@@ -33,6 +34,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.paper)
             .sheet(isPresented: $showingPaywall) { PaywallView() }
+            .sheet(isPresented: $reportingProblem) { ReportProblemView() }
         }
     }
 
@@ -228,6 +230,11 @@ struct SettingsView: View {
             }
             Link(destination: URL(string: "mailto:\(LegalDocuments.supportEmail)")!) {
                 Label("Contact support", systemImage: "envelope")
+            }
+            Button {
+                reportingProblem = true
+            } label: {
+                Label("Report a Problem", systemImage: "exclamationmark.bubble")
             }
         } header: {
             Text("About")

@@ -55,6 +55,11 @@ targets:
         # Makes the in-app Sign in with Apple button appear. Needs the
         # entitlements block below (a paid developer team).
         TTAppleSignInEnabled: true
+        # Sign in with Apple token revocation (required when a user deletes
+        # their account). Leave empty until the serverless function from
+        # docs/APPLE_REVOCATION_SETUP.md is deployed, then paste its URL,
+        # e.g. https://tailtrack-apple.<you>.workers.dev
+        TTAppleRevocationURL: ""
         # Google Sign-In config — fill in your OAuth iOS client ID from
         # console.cloud.google.com and uncomment (see README):
         # GIDClientID: "YOUR_CLIENT_ID.apps.googleusercontent.com"

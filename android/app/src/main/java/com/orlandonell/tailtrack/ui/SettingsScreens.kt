@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
@@ -106,6 +107,7 @@ fun SettingsScreen(nav: NavController) {
     var showEgg by remember { mutableStateOf(false) }
     var foundFirst by remember { mutableStateOf(false) }
     var showSecret by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     var quip by remember { mutableStateOf(quips[0]) }
 
     TailScreen("Settings") {
@@ -202,6 +204,8 @@ fun SettingsScreen(nav: NavController) {
             NavRow("tailtrackapp.com", icon = Icons.Filled.Language) { openUrl(ctx, LegalDocuments.WEBSITE_URL) }
             Divider0()
             NavRow("Contact support", icon = Icons.Filled.Email) { openUrl(ctx, "mailto:${LegalDocuments.SUPPORT_EMAIL}") }
+            Divider0()
+            NavRow("Report a Problem", icon = Icons.Filled.BugReport) { reporting = true }
         }
         FooterNote("TailTrack is a logging and flight-following companion. It is not a certified navigation, traffic, or separation tool — never use it for navigation, traffic avoidance, or flight decisions. ADS-B coverage of low-altitude GA flight varies by terrain and receiver density.")
         if (BuildConfig.DEBUG) {
@@ -214,6 +218,7 @@ fun SettingsScreen(nav: NavController) {
         }
     }
 
+    if (reporting) ReportProblemDialog { reporting = false }
     if (showEgg) AlertDialog({ showEgg = false }, confirmButton = { TextButton({ showEgg = false }) { Text("Roger") } },
         title = { Text("Cleared for takeoff ✈️") },
         text = { Text("$quip\n\nTailTrack was designed and built by a student pilot at KSQL. Blue skies.") })

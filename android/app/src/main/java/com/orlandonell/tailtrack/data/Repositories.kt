@@ -149,4 +149,10 @@ class SettingsStore(private val context: Context, scope: CoroutineScope) {
 
     /** Delete Account: wipes the profile and every setting; the next launch starts onboarding again. */
     suspend fun clearAll() = ds.edit { it.clear() }
+
+    /** Erase-all-data: everything goes except the profile, sign-in, accepted terms and the Pro cache. */
+    suspend fun clearAllExceptAccount() = ds.edit { prefs ->
+        val keep = setOf(K.profile.name, K.legalVersion.name, K.termsAccepted.name, K.setupDone.name, K.proCache.name)
+        prefs.asMap().keys.filter { it.name !in keep }.forEach { prefs.remove(it) }
+    }
 }

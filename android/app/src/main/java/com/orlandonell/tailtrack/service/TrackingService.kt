@@ -55,6 +55,7 @@ class TrackingService : Service() {
 
     /** Android 15+: dataSync services are time-limited. Save state and stop; reopening the app resumes with catch-up. */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        com.orlandonell.tailtrack.data.AppLog.log("service", "foreground service timed out (Android dataSync limit)")
         container.tracker.appDidEnterBackground()
         container.notifier.alert("Tracking paused", "Android limits background tracking. Open TailTrack to catch up on your flight.")
         stopSelf()
