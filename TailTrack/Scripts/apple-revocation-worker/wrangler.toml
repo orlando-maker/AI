@@ -1,0 +1,10 @@
+name = "tailtrack-apple"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Non-secret settings. The private key is a secret (see the setup guide).
+[vars]
+APPLE_TEAM_ID = "QS536ZUHC4"
+APPLE_CLIENT_ID = "com.orlandonell.tailtrack"
+# APPLE_KEY_ID is the 10-character ID shown next to your Sign in with Apple key.
+APPLE_KEY_ID = "REPLACE_WITH_KEY_ID"

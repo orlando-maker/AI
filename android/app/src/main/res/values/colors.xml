@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_paper">#F2EBDC</color>
+    <color name="icon_ink">#14161F</color>
+    <color name="icon_sunset">#F05421</color>
+    <color name="icon_night">#0B1236</color>
+    <color name="notif_accent">#F05421</color>
+</resources>

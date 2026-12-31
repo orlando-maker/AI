@@ -1,0 +1,12 @@
+# Copy to local.properties (git-ignored). All entries are optional.
+sdk.dir=/path/to/Android/Sdk
+
+# Google Sign-In (optional). OAuth 2.0 *Web application* client ID from Google Cloud Console.
+# Blank = the "Sign up with Google" buttons are hidden and the local profile is the only path.
+GOOGLE_WEB_CLIENT_ID=
+
+# Satellite map tiles (Pro). A raster XYZ template from a provider you have a licence for, e.g.
+#   https://<provider>/tiles/{z}/{x}/{y}?key=YOUR_KEY
+# Blank = the satellite toggle is hidden and the standard map is used everywhere.
+SATELLITE_TILE_URL=
+SATELLITE_ATTRIBUTION=
