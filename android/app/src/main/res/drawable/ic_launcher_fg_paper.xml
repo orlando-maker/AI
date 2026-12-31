@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27.6" android:translateY="27.6">
-        <path android:fillColor="#F05421" android:pathData="M21,16v-2l-8,-5V3.5c0,-0.83 -0.67,-1.5 -1.5,-1.5S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1l3.5,1v-1.5L13,19v-5.5L21,16z" />
+    <!-- Same artwork as the iOS AppIcon, scaled so every launcher mask keeps the whole route. -->
+    <group android:scaleX="0.0679" android:scaleY="0.0679" android:translateX="19.2352" android:translateY="19.2352">
+        <path android:strokeColor="#F05421" android:strokeWidth="32" android:pathData="M218,847C516.9,815.6 367.3,512.3 603.1,380.7" />
+        <path android:strokeColor="#F05421" android:strokeWidth="16" android:pathData="M169,850a26,26 0,1 0,52,0a26,26 0,1 0,-52,0z" />
+        <path android:strokeColor="#182030" android:strokeWidth="13" android:pathData="M820.5,215a29.5,29.5 0,1 0,59.0,0a29.5,29.5 0,1 0,-59.0,0z" />
+        <path android:fillColor="#182030" android:pathData="M653,198L629,212L679,321L617,359L579,331L559,341L597,386L614,441L633,430L630,383L695,351L762,452L785,439L738,328L792,295L819,264L778,271L721,298Z" />
+        <path android:strokeColor="#989282" android:strokeWidth="10" android:pathData="M786,264L811,246" />
     </group>
 </vector>
