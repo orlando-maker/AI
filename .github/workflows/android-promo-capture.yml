@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gpu: [swangle_indirect, lavapipe, host, swiftshader]
-    env: { LABEL: "${{ matrix.gpu }}", ARGS: "-e only live,map -e quick 1" }
+        gpu: [lavapipe]
+    env: { LABEL: "${{ matrix.gpu }}", ARGS: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

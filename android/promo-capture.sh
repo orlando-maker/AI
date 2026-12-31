@@ -19,7 +19,7 @@ D="adb shell am broadcast -a com.android.systemui.demo -e command"
 $D enter; $D clock -e hhmm 1000; $D battery -e level 100 -e plugged false; $D network -e wifi show -e level 4 -e fully true; $D network -e mobile hide; $D notifications -e visible false
 sleep 2
 for k in $(adb shell cmd notification list | tr -d "\r"); do adb shell "cmd notification snooze --for 86400000 '$k'"; done
-timeout 1500 adb shell am instrument -w $ARGS -e class com.orlandonell.tailtrack.PromoCapture com.orlandonell.tailtrack.test/androidx.test.runner.AndroidJUnitRunner | tee $O/instrument.log
+timeout 2700 adb shell am instrument -w $ARGS -e class com.orlandonell.tailtrack.PromoCapture com.orlandonell.tailtrack.test/androidx.test.runner.AndroidJUnitRunner | tee $O/instrument.log
 adb pull /sdcard/Android/data/com.orlandonell.tailtrack/files/promo $O/ || true
 adb logcat -d -t 3000 | grep -iE 'tailtrack|AndroidRuntime|maplibre' | tail -400 > $O/logcat.txt
 true

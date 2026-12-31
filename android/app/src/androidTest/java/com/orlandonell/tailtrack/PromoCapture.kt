@@ -49,12 +49,21 @@ class PromoCapture {
     private val box get() = app.container
     private val out = File(app.getExternalFilesDir(null), "promo").apply { deleteRecursively(); mkdirs() }
 
-    private fun shot(name: String, settle: Long = 900) {
-        dev.waitForIdle(1500); Thread.sleep(settle)
+    private fun sh(c: String) = runCatching { dev.executeShellCommand(c) }
+    /** The clean status bar Android provides for screenshots. */
+    private fun tidyBar() {
+        val d = "am broadcast -a com.android.systemui.demo -e command"
+        sh("$d enter"); sh("$d clock -e hhmm 1000"); sh("$d battery -e level 100 -e plugged false")
+        sh("$d network -e mobile hide"); sh("$d network -e satellite hide"); sh("$d network -e wifi show -e level 4 -e fully true"); sh("$d notifications -e visible false")
+    }
+
+    private fun shot(name: String, settle: Long = 900, tree: Boolean = true) {
+        if (tree) { tidyBar(); dev.waitForIdle(1500) }
+        Thread.sleep(settle)
         inst.uiAutomation.takeScreenshot()?.let { b ->
             File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        runCatching { dev.dumpWindowHierarchy(File(out, "$name.xml")) }
+        if (tree) runCatching { dev.dumpWindowHierarchy(File(out, "$name.xml")) }
     }
 
     private val only = InstrumentationRegistry.getArguments().getString("only")?.split(",")
@@ -82,6 +91,9 @@ class PromoCapture {
     /** The round buttons floating on the map card. */
     private fun mapButtons() = dev.findObjects(By.clickable(true)).map { it.visibleBounds }
         .filter { it.width() in 60..220 && abs(it.width() - it.height()) < 8 && it.top > dev.displayHeight / 4 && it.top < dev.displayHeight * 85 / 100 }
+
+    /** Scrolls by dragging the top of the page, so the map underneath is not panned. */
+    private fun lift() { dev.swipe(40, dev.displayHeight * 60 / 100, 40, dev.displayHeight * 25 / 100, 60); Thread.sleep(700) }
 
     // region Demo data
 
@@ -191,7 +203,7 @@ class PromoCapture {
         box.tracker.javaClass.getDeclaredField("isCatchingUp").apply { isAccessible = true }.set(box.tracker, true) // no network lookups for a made-up tail
         live = fly(listOf(ap("KSQL").coordinate) + coast + ap("KMRY").coordinate, 0L, 5500.0, 118.0)
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        dev.wait(Until.hasObject(By.text("Logbook")), 30_000); Thread.sleep(3000)
+        sh("wm dismiss-keyguard"); dev.wait(Until.hasObject(By.text("Logbook")), 40_000); Thread.sleep(3000)
 
         step("logbook") { tab("Logbook"); shot("logbook", 1500); scroll(900); shot("logbook-flights"); scroll(900); shot("logbook-flights2") }
         step("detail") {
@@ -207,9 +219,9 @@ class PromoCapture {
         step("live") {
             setLive(0.60); tab("Fly"); Thread.sleep(7000)
             mapButtons().last { it.right < mapButtons().maxOf { b -> b.right } }.let { dev.click(it.centerX(), it.centerY()) } // follow off
-            Thread.sleep(800); setLive(0.60); shot("live", 9000); scroll(900); shot("live-2", 4000); scroll(700); shot("live-3", 2500)
+            Thread.sleep(800); setLive(0.60); shot("live", 9000); lift(); shot("live-2", 4000); lift(); shot("live-3", 2500)
         }
-        step("weather") { up(); scroll(900); scroll(900); tap("KMRY — ATIS"); shot("weather", 9000); scroll(900); shot("weather-2"); dev.pressBack(); Thread.sleep(1000) }
+        step("weather") { tap("KMRY — ATIS"); shot("weather", 9000); scroll(900); shot("weather-2"); dev.pressBack(); Thread.sleep(1000) }
         step("notification") {
             setLive(0.60); TrackingService.start(app); Thread.sleep(3500)
             dev.pressHome(); shot("home", 2000)
@@ -220,12 +232,12 @@ class PromoCapture {
             dev.swipe(dev.displayWidth / 2, dev.displayHeight * 8 / 10, dev.displayWidth / 2, dev.displayHeight / 5, 20); Thread.sleep(1200)
         }
         step("map") {
-            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
+            sh("wm dismiss-keyguard"); app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(3500)
             setLive(0.60); tab("Fly"); up(); Thread.sleep(800)
             // The full screen button is the right-most button on the map.
             mapButtons().maxByOrNull { it.right }!!.let { dev.click(it.centerX(), it.centerY()) }; shot("map", 12000)
             if (InstrumentationRegistry.getArguments().getString("quick") != null) return@step
-            for (i in 0..77) { setLive(0.08 + 0.72 * i / 77.0); shot("map-%02d".format(i), 260) }
+            for (i in 0..77) { setLive(0.08 + 0.72 * i / 77.0); shot("map-%02d".format(i), 420, false) }
         }
         TrackingService.stop(app)
     }
