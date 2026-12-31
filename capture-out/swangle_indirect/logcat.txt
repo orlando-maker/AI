@@ -1,0 +1,25 @@
+12-30 17:10:21.974   636   709 I AppsFilter: interaction: PackageSetting{b6a56 com.orlandonell.tailtrack.test/10217} -> PackageSetting{927936f com.google.android.as/10145} BLOCKED
+12-30 17:10:21.980   636   709 I AppsFilter: interaction: PackageSetting{74db519 com.orlandonell.tailtrack/10216} -> PackageSetting{927936f com.google.android.as/10145} BLOCKED
+12-30 17:10:21.986   636   709 I AppsFilter: interaction: PackageSetting{b6a56 com.orlandonell.tailtrack.test/10217} -> PackageSetting{e065505 com.google.android.photopicker/10204} BLOCKED
+12-30 17:10:21.986   636   709 I AppsFilter: interaction: PackageSetting{74db519 com.orlandonell.tailtrack/10216} -> PackageSetting{e065505 com.google.android.photopicker/10204} BLOCKED
+12-30 17:10:29.879  3718  3995 D UiDevice: Dumping window hierarchy to /storage/emulated/0/Android/data/com.orlandonell.tailtrack/files/promo/FAIL-live.xml.
+12-30 17:10:29.907   636  1617 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=com.orlandonell.tailtrack/.MainActivity} with LAUNCH_SINGLE_TASK from uid 10216 (BAL_ALLOW_PERMISSION) result code=3
+12-30 17:10:29.908  3718  3718 D LifecycleMonitor: Lifecycle status change: com.orlandonell.tailtrack.MainActivity@73ae36a in: RESTARTED
+12-30 17:10:29.908  3718  3718 D LifecycleMonitor: Lifecycle status change: com.orlandonell.tailtrack.MainActivity@73ae36a in: STARTED
+12-30 17:10:29.910  1027  1098 D WindowManagerShell: onActivityRestartAttempt: topActivity=ComponentInfo{com.orlandonell.tailtrack/com.orlandonell.tailtrack.MainActivity}, wasVisible=false
+12-30 17:10:29.910  3718  3718 D LifecycleMonitor: Lifecycle status change: com.orlandonell.tailtrack.MainActivity@73ae36a in: RESUMED
+12-30 17:10:29.913  3718  3718 D LifecycleMonitor: Lifecycle status change: com.orlandonell.tailtrack.MainActivity@73ae36a in: PAUSED
+12-30 17:10:30.075  3718  3718 D nativeloader: Load /data/app/~~AsdV46ezzQeY2g9gs_IixQ==/com.orlandonell.tailtrack-xqjNrbyseoUY-BNn1Db9Tw==/base.apk!/lib/x86_64/libmaplibre.so using class loader ns clns-9 (caller=/data/app/~~AsdV46ezzQeY2g9gs_IixQ==/com.orlandonell.tailtrack-xqjNrbyseoUY-BNn1Db9Tw==/base.apk!classes12.dex): ok
+12-30 17:10:30.158  3718  3718 I onell.tailtrack: hiddenapi: Accessing hidden field Landroid/graphics/Typeface;->sSystemFontMap:Ljava/util/Map; (runtime_flags=0, domain=platform, api=unsupported) from Lorg/maplibre/android/utils/FontUtils; (domain=app) using reflection: allowed
+12-30 17:10:30.406  3718  3751 W onell.tailtrack: Suspending all threads took: 6.472ms
+12-30 17:10:31.144  3718  3718 W onell.tailtrack: Long monitor contention with owner RenderThread 74 (4770) at void org.maplibre.android.maps.renderer.surfaceview.MapLibreGLSurfaceView$GLThread.guardedRun()(MapLibreGLSurfaceView.java:512) waiters=0 in void org.maplibre.android.maps.renderer.surfaceview.MapLibreSurfaceView$RenderThread.requestRenderAndNotify(java.lang.Runnable) for 546ms
+12-30 17:10:32.232  3718  3718 D LifecycleMonitor: Lifecycle status change: com.orlandonell.tailtrack.MainActivity@73ae36a in: STOPPED
+12-30 17:10:41.705  3718  3995 D UiDevice: Dumping window hierarchy to /storage/emulated/0/Android/data/com.orlandonell.tailtrack/files/promo/FAIL-map.xml.
+12-30 17:10:41.714  3718  3995 I TestRunner: finished: capture(com.orlandonell.tailtrack.PromoCapture)
+12-30 17:10:41.717  3718  3718 I MonitoringInstr: Finishing activity: com.orlandonell.tailtrack.MainActivity@73ae36a
+12-30 17:10:41.732   636  1622 I ActivityManager: Force stopping com.orlandonell.tailtrack appid=10216 user=0: finished inst
+12-30 17:10:41.733  3627  3627 I AndroidRuntime: VM exiting with result code 0.
+12-30 17:10:41.753   636  1622 I ActivityManager: Killing 3718:com.orlandonell.tailtrack/u0a216 (adj 0): stop com.orlandonell.tailtrack due to finished inst
+12-30 17:10:41.758   636  1622 W ActivityTaskManager: Force removing ActivityRecord{80648783 u0 com.orlandonell.tailtrack/.MainActivity t7 f}}: app died, no saved state
+12-30 17:10:42.362   636   753 W UsageStatsService: Unexpected activity event reported! (com.orlandonell.tailtrack/com.orlandonell.tailtrack.MainActivity event : 23 instanceId : 158000869)
+12-30 17:10:42.376   636  1315 V ActivityManager: Got obituary of 3718:com.orlandonell.tailtrack
