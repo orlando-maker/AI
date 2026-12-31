@@ -57,21 +57,31 @@ class PromoCapture {
         runCatching { dev.dumpWindowHierarchy(File(out, "$name.xml")) }
     }
 
+    private val only = InstrumentationRegistry.getArguments().getString("only")?.split(",")
     private fun step(name: String, block: () -> Unit) {
+        if (only != null && name !in only) return
         runCatching(block).onFailure { e ->
             File(out, "errors.txt").appendText("$name: ${e.stackTraceToString().take(1500)}\n\n")
             runCatching { shot("FAIL-$name", 100) }
         }
     }
 
-    private fun tap(text: String, wait: Long = 8000) =
-        (dev.wait(Until.findObject(By.textContains(text)), wait) ?: error("no '$text'")).click()
+    private fun tap(text: String, wait: Long = 8000) {
+        dev.wait(Until.hasObject(By.textContains(text)), wait)
+        for (i in 0..4) { if (runCatching { dev.findObject(By.textContains(text)).click() }.isSuccess) return; Thread.sleep(600) }
+        error("no '$text'")
+    }
+    private fun up() = repeat(4) { dev.swipe(dev.displayWidth / 2, dev.displayHeight * 35 / 100, dev.displayWidth / 2, dev.displayHeight * 80 / 100, 15) }
     private fun tab(name: String) {
         // The bottom bar is the lowest match for the label.
         dev.wait(Until.hasObject(By.text(name)), 8000)
         dev.findObjects(By.text(name)).maxByOrNull { it.visibleBounds.bottom }!!.click(); Thread.sleep(900)
     }
     private fun scroll(px: Int) { dev.swipe(dev.displayWidth / 2, dev.displayHeight * 7 / 10, dev.displayWidth / 2, dev.displayHeight * 7 / 10 - px, 60); Thread.sleep(700) }
+
+    /** The round buttons floating on the map card. */
+    private fun mapButtons() = dev.findObjects(By.clickable(true)).map { it.visibleBounds }
+        .filter { it.width() in 60..220 && abs(it.width() - it.height()) < 8 && it.top > dev.displayHeight / 4 && it.top < dev.displayHeight * 85 / 100 }
 
     // region Demo data
 
@@ -185,32 +195,36 @@ class PromoCapture {
 
         step("logbook") { tab("Logbook"); shot("logbook", 1500); scroll(900); shot("logbook-flights"); scroll(900); shot("logbook-flights2") }
         step("detail") {
-            tab("Logbook"); dev.findObjects(By.textContains("N12345")).first().click()
+            tab("Logbook"); scroll(700); dev.findObjects(By.textContains("Dec 13, 2026, 10:12")).first().click()
             shot("detail", 9000); scroll(1100); shot("detail-2"); scroll(1100); shot("detail-3"); dev.pressBack(); Thread.sleep(800)
         }
-        step("stats") { repeat(4) { dev.swipe(600, 900, 600, 2300, 20) }; tap("Pilot Stats"); shot("stats"); scroll(900); shot("stats-2"); dev.pressBack(); Thread.sleep(800) }
+        step("stats") { up(); tap("Pilot Stats"); shot("stats"); scroll(900); shot("stats-2"); dev.pressBack(); Thread.sleep(800) }
         step("passport") { tap("Airport Passport"); shot("passport"); dev.pressBack(); Thread.sleep(800) }
         step("wrapped") { tap("in the Air"); shot("wrapped"); dev.pressBack(); Thread.sleep(800) }
         step("profile") { tab("Profile"); shot("profile"); tap("Training & Ratings"); shot("training"); scroll(700); shot("training-2"); dev.pressBack(); Thread.sleep(800)
             tap("Achievements"); shot("achievements"); dev.pressBack(); Thread.sleep(800) }
         step("aircraft") { tab("Aircraft"); shot("aircraft") }
-        step("live") { setLive(0.60); tab("Fly"); shot("live", 9000); setLive(0.601); shot("live-b"); scroll(900); shot("live-2", 2500); scroll(700); shot("live-3", 1500) }
-        step("weather") { tap("KMRY — ATIS"); shot("weather", 9000); scroll(900); shot("weather-2"); dev.pressBack(); Thread.sleep(1000) }
+        step("live") {
+            setLive(0.60); tab("Fly"); Thread.sleep(7000)
+            mapButtons().last { it.right < mapButtons().maxOf { b -> b.right } }.let { dev.click(it.centerX(), it.centerY()) } // follow off
+            Thread.sleep(800); setLive(0.60); shot("live", 9000); scroll(900); shot("live-2", 4000); scroll(700); shot("live-3", 2500)
+        }
+        step("weather") { up(); scroll(900); scroll(900); tap("KMRY — ATIS"); shot("weather", 9000); scroll(900); shot("weather-2"); dev.pressBack(); Thread.sleep(1000) }
         step("notification") {
             setLive(0.60); TrackingService.start(app); Thread.sleep(3500)
             dev.pressHome(); shot("home", 2000)
             setLive(0.60); Thread.sleep(2500); dev.openNotification(); shot("shade", 2500)
+            runCatching { dev.findObject(By.res("android:id/expand_button")).click() }; shot("shade-open", 1500)
             dev.pressBack(); Thread.sleep(700)
             dev.sleep(); Thread.sleep(1500); dev.wakeUp(); setLive(0.60); shot("lockscreen", 3500)
             dev.swipe(dev.displayWidth / 2, dev.displayHeight * 8 / 10, dev.displayWidth / 2, dev.displayHeight / 5, 20); Thread.sleep(1200)
         }
         step("map") {
             app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
-            setLive(0.60); repeat(4) { dev.swipe(600, 900, 600, 2300, 20) }; Thread.sleep(800)
+            setLive(0.60); tab("Fly"); up(); Thread.sleep(800)
             // The full screen button is the right-most button on the map.
-            val map = dev.findObjects(By.clickable(true)).filter { it.visibleBounds.width() in 60..220 && abs(it.visibleBounds.width() - it.visibleBounds.height()) < 8 }
-                .filter { it.visibleBounds.top > dev.displayHeight / 4 }.sortedWith(compareBy({ it.visibleBounds.top }, { -it.visibleBounds.right }))
-            map.first().click(); shot("map", 9000)
+            mapButtons().maxByOrNull { it.right }!!.let { dev.click(it.centerX(), it.centerY()) }; shot("map", 12000)
+            if (InstrumentationRegistry.getArguments().getString("quick") != null) return@step
             for (i in 0..77) { setLive(0.08 + 0.72 * i / 77.0); shot("map-%02d".format(i), 260) }
         }
         TrackingService.stop(app)
